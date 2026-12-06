@@ -4,6 +4,7 @@ import { useProject } from '../../store/projectStore';
 import { useUI, toast } from '../../store/uiStore';
 import { audioMeters, togglePlay } from '../../engine/player';
 import { mixChannels, setChannel, setMaster, resetMixer, normalizeLoudness } from '../../audio/mixActions';
+import CompSection from './CompSection';
 import { posToDb, dbToPos, dbToGain, gainToDb, fmtDb, levels, meterPos, LOUDNESS_TARGETS } from '../../audio/mixMath';
 
 /** Senkrechter Fader: ziehen, Doppeltippen = 0 dB */
@@ -155,6 +156,8 @@ export default function Mixer() {
           <div className="text-[10px] font-bold px-1.5 rounded bg-hot text-white" style={{ opacity: 0.25 }} data-testid="mix-limiter" title="Leuchtet, wenn der Begrenzer Übersteuern verhindert">LIMIT</div>
         </Strip>
       </div>
+
+      <CompSection d={d} />
 
       <div className="rounded-xl bg-ink-700/60 p-3 flex flex-col gap-2 shrink-0">
         <div className="label">🎯 Lautheit für</div>

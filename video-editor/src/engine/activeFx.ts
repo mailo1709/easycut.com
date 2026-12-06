@@ -26,7 +26,7 @@ export const FX_DEFS: FxDef[] = [
   { id: 'grade', label: 'Farbseite (Räder, Kurven)', icon: '🌈', tool: 'clip-color', keys: ['grade'], bypassable: true, has: (c) => !!c.grade },
   { id: 'effect', label: 'Effekt', icon: '✨', tool: 'clip-effect', keys: ['effect', 'effectIntensity', 'effectSpeed'], bypassable: true, has: (c) => !!c.effect && c.effect !== 'none', info: (c) => `${c.effect}${pct(c.effectIntensity)}` },
   { id: 'transition', label: 'Übergang', icon: '⧓', tool: 'clip-transition', keys: ['transitionIn'], bypassable: true, has: (c) => !!c.transitionIn && c.transitionIn.duration > 0, info: (c) => `${c.transitionIn!.type} · ${c.transitionIn!.duration.toFixed(1)} s` },
-  { id: 'motion', label: 'Animation / Keyframes', icon: '◆', tool: 'clip-motion', keys: ['keyframes'], bypassable: true, has: (c) => (c.keyframes?.length ?? 0) > 0, info: (c) => `${c.keyframes!.length} Punkte` },
+  { id: 'motion', label: 'Animation / Keyframes', icon: '◆', tool: 'clip-motion', keys: ['keyframes', 'motionBlur'], bypassable: true, has: (c) => (c.keyframes?.length ?? 0) > 0, info: (c) => `${c.keyframes!.length} Punkte${c.motionBlur ? ' · Unschärfe' : ''}` },
   { id: 'kenburns', label: 'Kamerafahrt', icon: '🎥', tool: 'clip-motion', keys: ['kenBurns'], bypassable: true, has: (c) => !!c.kenBurns && c.kenBurns !== 'none', info: (c) => String(c.kenBurns) },
   { id: 'shake', label: 'Wackeln', icon: '📳', tool: 'clip-motion', keys: ['shake'], bypassable: true, has: (c) => (c.shake ?? 0) > 0, info: (c) => pct(c.shake).slice(3) },
   { id: 'mask', label: 'Maske', icon: '⬭', tool: 'clip-mask', keys: ['mask'], bypassable: true, has: (c) => !!c.mask && c.mask.shape !== 'none', info: (c) => c.mask!.shape },
@@ -36,7 +36,7 @@ export const FX_DEFS: FxDef[] = [
   { id: 'audiofx', label: 'Ton-Effekte (EQ, Hall …)', icon: '🎛', tool: 'clip-audiofx', keys: ['audioFx'], bypassable: true, has: (c) => !!c.audioFx && Object.keys(c.audioFx).length > 0 },
   { id: 'voicefx', label: 'Stimm-Effekt', icon: '🎙', tool: 'clip-voice', keys: ['voiceFx'], bypassable: true, has: (c) => !!c.voiceFx && c.voiceFx !== 'none', info: (c) => String(c.voiceFx) },
   { id: 'volkeys', label: 'Lautstärke-Verlauf', icon: '📈', tool: 'clip-volume', keys: ['volumeKeys'], bypassable: true, has: (c) => (c.volumeKeys?.length ?? 0) > 0 },
-  { id: 'speed', label: 'Tempo', icon: '⏩', tool: 'clip-speed', keys: ['speed', 'speedCurve', 'reverse'], bypassable: false, has: (c) => c.speed !== 1 || !!c.speedCurve || !!c.reverse, info: (c) => `${c.reverse ? 'rückwärts · ' : ''}${c.speedCurve ? 'Kurve' : c.speed + '×'}` },
+  { id: 'speed', label: 'Tempo', icon: '⏩', tool: 'clip-speed', keys: ['speed', 'speedCurve', 'speedPts', 'reverse'], bypassable: false, has: (c) => c.speed !== 1 || !!c.speedCurve || !!c.reverse, info: (c) => `${c.reverse ? 'rückwärts · ' : ''}${c.speedCurve ? 'Kurve' : c.speed + '×'}` },
 ];
 
 /** Aktive Effekte eines Clips (inkl. ausgeschalteter) */

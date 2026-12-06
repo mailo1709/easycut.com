@@ -5,7 +5,7 @@ import type { Clip, ProjectData } from '../types';
 import { getAsset } from './assets';
 import { decodeAudio } from './audioContext';
 import { readFile } from '../storage/files';
-import { sourceTime, rateAt } from './motion';
+import { sourceTime, rateAt, hasSpeedCurve } from './motion';
 import { buildFxChain, volumeKeyAt } from './audioFx';
 import { effectiveData } from './activeFx';
 import { clipTrackState, laneOf, trackKey } from '../timeline/tracks';
@@ -139,8 +139,22 @@ export function scheduleAudio(
       g.gain.value = opts.noMix ? 1 : st.gain ?? 1;
       let p: StereoPannerNode | null = null;
       try { p = ctx.createStereoPanner(); p.pan.value = opts.noMix ? 0 : st.pan ?? 0; } catch { p = null; }
-      if (p) g.connect(p);
-      const out: AudioNode = p ?? g;
+      // Kompressor der Spur: Lautstärke → Kompressor → Aufholverstärkung → Balance
+      let pre: AudioNode = g;
+      if (!opts.noMix && st.comp?.on) {
+        const k = ctx.createDynamicsCompressor();
+        k.threshold.value = st.comp.threshold;
+        k.ratio.value = st.comp.ratio;
+        k.attack.value = st.comp.attack;
+        k.release.value = st.comp.release;
+        k.knee.value = 6;
+        const mk = ctx.createGain();
+        mk.gain.value = Math.pow(10, st.comp.makeup / 20);
+        g.connect(k).connect(mk);
+        pre = mk;
+      }
+      if (p) pre.connect(p);
+      const out: AudioNode = p ?? pre;
       let a: AnalyserNode | undefined;
       if (opts.meters) { a = ctx.createAnalyser(); a.fftSize = 1024; out.connect(a); }
       out.connect(master);
@@ -164,7 +178,7 @@ export function scheduleAudio(
     if (end <= from) continue;
     const tlStart = Math.max(from, c.start);
     const offsetInClip = tlStart - c.start;
-    const hasCurve = !!c.speedCurve && c.speedCurve !== 'none';
+    const hasCurve = hasSpeedCurve(c);
     const srcAt = sourceTime(c, tlStart);
     if (srcAt >= buf.duration) continue;
     // Rückwärts: im umgedrehten Puffer vorwärts spielen

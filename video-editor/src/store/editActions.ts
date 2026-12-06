@@ -66,7 +66,7 @@ export function freezeFrame(c: Clip, seconds = 3) {
   const src = srcTimeFor(c, Math.min(t, clipEnd(c) - 0.04));
   const freeze: Clip = {
     ...JSON.parse(JSON.stringify(c)), id: uid(), start: t, duration: seconds, inPoint: src, freeze: true,
-    speed: 1, speedCurve: 'none', reverse: false, keyframes: undefined, transitionIn: undefined, fadeIn: 0, fadeOut: 0, volume: 0, group: undefined,
+    speed: 1, speedCurve: 'none', speedPts: undefined, motionBlur: undefined, reverse: false, keyframes: undefined, transitionIn: undefined, fadeIn: 0, fadeOut: 0, volume: 0, group: undefined,
   };
   st.commit((d) => {
     if (c.track === 'video') {

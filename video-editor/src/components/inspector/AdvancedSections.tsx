@@ -1,15 +1,21 @@
 // Effekte, Transform/Keyframes, Chroma Key, Masken, Tempokurven – als Werkzeug-Panels registriert
-import type { Clip, MaskShape, Transform } from '../../types';
+import type { Clip, Keyframe, MaskShape, Transform } from '../../types';
+import BezierEditor from './BezierEditor';
+import SpeedPointsEditor from './SpeedPointsEditor';
+import { toast } from '../../store/uiStore';
 import ColorField from '../color/ColorPicker';
 import { updateClip } from '../../store/actions';
 import { useProject } from '../../store/projectStore';
 import { EFFECTS } from '../../engine/effects';
-import { transformAt, upsertKeyframe, SPEED_CURVES, IDENTITY, KEY_EASES } from '../../engine/motion';
+import { transformAt, upsertKeyframe, SPEED_CURVES, IDENTITY, KEY_EASES, DEFAULT_BEZ, DEFAULT_SPEED_PTS } from '../../engine/motion';
+import { pasteKeyframes } from '../../engine/keyframeClip';
 import { registerPanel } from '../panels/registry';
 import { registerClipTools } from '../editor/clipTools';
 import { Row, Slider, Seg, pct } from './controls';
 
 const set = (c: Clip, p: Partial<Clip>, live = false) => updateClip(c.id, p, live);
+/** Zwischenablage für Keyframes (Zeiten relativ zum ersten Keyframe) – gilt in dieser Sitzung */
+let kfBoard: Keyframe[] | null = null;
 
 function EffectSection({ c }: { c: Clip }) {
   return (
@@ -47,6 +53,8 @@ function TransformSection({ c }: { c: Clip }) {
         <button className={onKf ? 'opt-on' : 'opt'} data-testid="kf-add" onClick={() => set(c, { keyframes: upsertKeyframe(c.keyframes, local, cur) })}>◆ Keyframe {onKf ? 'gesetzt' : 'hier setzen'}</button>
         {onKf && <button className="opt" onClick={() => set(c, { keyframes: c.keyframes!.filter((k) => Math.abs(k.t - local) >= 1 / 30) })}>✕ Keyframe löschen</button>}
         {hasKf && <button className="opt" onClick={() => set(c, { keyframes: undefined, transform: cur })}>Alle löschen</button>}
+        {hasKf && <button className="opt" data-testid="kf-copy" onClick={() => { const t0 = c.keyframes![0].t; kfBoard = c.keyframes!.map((k) => ({ ...k, t: k.t - t0 })); toast(`${kfBoard.length} Keyframes kopiert`, 'ok'); }}>📋 Kopieren</button>}
+        {kfBoard && <button className="opt" data-testid="kf-paste" onClick={() => { const r = pasteKeyframes(c.keyframes, kfBoard!, local, c.duration); set(c, { keyframes: r.keyframes }); toast(r.cut ? `${r.added} Keyframes eingefügt (${r.cut} passten nicht mehr in den Clip)` : `${r.added} Keyframes ab Abspielkopf eingefügt`, 'ok'); }}>📥 Einfügen</button>}
         <span className="text-[11px] text-slate-500">{hasKf ? `${c.keyframes!.length} Keyframes · Abspielkopf bewegen und Werte ändern` : 'Ohne Keyframes gilt die Einstellung für den ganzen Clip.'}</span>
       </div>
       {onKf && (() => {
@@ -54,7 +62,11 @@ function TransformSection({ c }: { c: Clip }) {
         return (
           <Row label="Bewegung bis zu diesem Keyframe">
             <Seg value={k.ease ?? 'ease'} options={KEY_EASES} testid="kf-ease"
-              onChange={(e) => set(c, { keyframes: c.keyframes!.map((x) => (x === k ? { ...x, ease: e } : x)) })} />
+              onChange={(e) => set(c, { keyframes: c.keyframes!.map((x) => (x === k ? { ...x, ease: e, ...(e === 'custom' && !x.bez ? { bez: [...DEFAULT_BEZ] as Keyframe['bez'] } : {}) } : x)) })} />
+            {k.ease === 'custom' && (
+              <BezierEditor value={k.bez ?? DEFAULT_BEZ}
+                onChange={(b, live) => set(c, { keyframes: c.keyframes!.map((x) => (Math.abs(x.t - k.t) < 1e-9 ? { ...x, bez: b } : x)) }, live)} />
+            )}
           </Row>
         );
       })()}
@@ -66,6 +78,11 @@ function TransformSection({ c }: { c: Clip }) {
           ))}
           <div className="absolute top-0 bottom-0 w-0.5 bg-white" style={{ left: `${(local / c.duration) * 100}%` }} />
         </div>
+      )}
+      {hasKf && (
+        <Row label="Bewegungsunschärfe (aus der Keyframe-Bewegung)">
+          <Slider value={c.motionBlur ?? 0} min={0} max={1} step={0.05} onChange={(v, l) => set(c, { motionBlur: v || undefined }, l)} fmt={(v) => (v ? pct(v) : 'Aus')} testid="kf-blur" />
+        </Row>
       )}
       <div className="grid grid-cols-2 gap-3">
         <Row label="Position X"><Slider value={+cur.x.toFixed(3)} min={-0.5} max={1.5} step={0.005} onChange={(v, l) => change({ x: v }, l)} fmt={pct} testid="tr-x" /></Row>
@@ -143,8 +160,11 @@ function SpeedCurveSection({ c }: { c: Clip }) {
               {s.label}
             </button>
           ))}
+          <button className={c.speedCurve === 'custom' ? 'opt-on' : 'opt'} data-testid="curve-custom"
+            onClick={() => set(c, { speedCurve: 'custom', speedPts: c.speedPts ?? [...DEFAULT_SPEED_PTS] })}>✏️ Eigene</button>
         </div>
       </Row>
+      {c.speedCurve === 'custom' && <SpeedPointsEditor pts={c.speedPts ?? DEFAULT_SPEED_PTS} onChange={(p, l) => set(c, { speedPts: p }, l)} />}
       <Row label="Rückwärts">
         <div className="flex gap-1.5">
           <button className={!c.reverse ? 'opt-on' : 'opt'} onClick={() => set(c, { reverse: false })}>Vorwärts</button>

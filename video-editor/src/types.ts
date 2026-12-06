@@ -121,8 +121,12 @@ export interface TextStyle {
 /** Transformation eines visuellen Clips (Mitte x/y normiert, Größe 1 = bildfüllend) */
 export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }
 /** Bewegungskurve vom vorigen Keyframe bis zu diesem */
-export type KeyEase = 'linear' | 'ease' | 'in' | 'out' | 'bounce' | 'elastic' | 'hold' | 'spring' | 'expo' | 'back' | 'smooth';
-export interface Keyframe extends Transform { t: number /* Sekunden ab Clip-Start */; ease?: KeyEase }
+export type KeyEase = 'linear' | 'ease' | 'in' | 'out' | 'bounce' | 'elastic' | 'hold' | 'spring' | 'expo' | 'back' | 'smooth' | 'custom';
+export interface Keyframe extends Transform {
+  t: number /* Sekunden ab Clip-Start */; ease?: KeyEase;
+  /** Eigene Bézier-Kurve (ease = 'custom'): Griffe [x1, y1, x2, y2], x in 0..1 */
+  bez?: [number, number, number, number];
+}
 /** Farbrad: Punkt im Kreis (x/y −1..1, Rot rechts) + Helligkeit (−1..1) */
 export interface Wheel { x: number; y: number; l: number }
 /** Kurvenpunkt [Eingang, Ausgang] 0..1 */
@@ -170,7 +174,7 @@ export interface GradeWindow {
 export interface ChromaKey { color: string; similarity: number; smoothness: number }
 export type MaskShape = 'none' | 'circle' | 'rect' | 'rounded' | 'heart' | 'star' | 'linear';
 export interface Mask { shape: MaskShape; x: number; y: number; w: number; h: number; feather: number; invert: boolean }
-export type SpeedCurve = 'none' | 'rampup' | 'rampdown' | 'bullet' | 'montage' | 'flash';
+export type SpeedCurve = 'custom' | 'none' | 'rampup' | 'rampdown' | 'bullet' | 'montage' | 'flash';
 
 /** Equalizer-Bänder (Hz) – Reihenfolge der Werte in AudioFx.eq */
 export const EQ_BANDS = [60, 250, 1000, 4000, 12000] as const;
@@ -221,6 +225,10 @@ export interface Clip {
   mask?: Mask;
   reverse?: boolean;
   speedCurve?: SpeedCurve;
+  /** Eigene Tempo-Keyframes (speedCurve = 'custom'): relative Geschwindigkeit an gleich verteilten Punkten */
+  speedPts?: number[];
+  /** Bewegungsunschärfe aus echter Keyframe-Bewegung: Verschlusszeit-Anteil 0..1 (0,5 = 180°) */
+  motionBlur?: number;
   /** Automatisch erzeugter Untertitel (wird beim erneuten Erkennen ersetzt) */
   autoSub?: boolean;
   /** Von der KI-Regie erzeugt (wird beim erneuten Erstellen ersetzt) */
@@ -267,7 +275,10 @@ export interface TrackState {
   locked?: boolean; hidden?: boolean; muted?: boolean; name?: string;
   /** Mischpult: Lautstärke der Spur (Faktor, 1 = 0 dB), Balance (−1 links … +1 rechts), Solo */
   gain?: number; pan?: number; solo?: boolean;
+  /** Kompressor der Spur (dB, Verhältnis, Sekunden, Aufholverstärkung dB) */
+  comp?: TrackComp;
 }
+export interface TrackComp { on: boolean; threshold: number; ratio: number; attack: number; release: number; makeup: number }
 export interface Marker { id: string; t: number; label?: string; color?: string }
 
 export interface ProjectData {

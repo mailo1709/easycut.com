@@ -1,5 +1,5 @@
 // WebGL2-Compositor: zeichnet einen Frame aus dem Projekt (Vorschau und Export)
-import type { Clip, ProjectData } from '../types';
+import type { Clip, ProjectData, Transform } from '../types';
 import { VERT, LAYER_FRAG, TRANSITION_FRAG } from './shaders';
 import { resolveFrame, visualFade, type VisualRef } from './resolve';
 import { getAsset } from './assets';
@@ -7,7 +7,7 @@ import { getImage, getVideo, imageReady, seekExact, pauseAllVideos, notify as no
 import { getLut } from '../library/lut';
 import { segment } from './segment';
 import { clipFilter, filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, EFFECT_INDEX, NEUTRAL, type FilterParams } from './effects';
-import { transformAt, rateAt } from './motion';
+import { transformAt, rateAt, motionSamples } from './motion';
 import type { ChromaKey, ColorGrade, Mask } from '../types';
 import { activeColor } from '../color/looks';
 import { gradeAt, MAX_WIN_PTS, WHEELS, wheelRgb, hasCurves, bakeCurves, curveKey, hslUniform, isNeutralGrade } from '../color/grade';
@@ -485,7 +485,19 @@ export class Renderer {
     const c = activeColor(r.clip);
     const kb = kenBurns(c.kenBurns, r.progress);
     const sh = shake(c.shake ?? 0, t);
-    const tr = transformAt(c, r.local);
+    // Bewegungsunschärfe aus echter Keyframe-Bewegung: mehrere Zwischenstellungen innerhalb der Verschlusszeit
+    const samples = motionSamples(c, r.local);
+    const normal = c.track === 'video' || (c.blend ?? 'screen') === 'normal';
+    samples.forEach((tl, i) => {
+      const w = samples.length === 1 ? 1 : normal ? 1 / (i + 1) : 1 / samples.length;
+      this.drawSample(c, r, src, t, transformAt(c, tl), opacityMul * w);
+    });
+    return true;
+  }
+
+  private drawSample(c: Clip, r: VisualRef, src: { tex: WebGLTexture; w: number; h: number }, t: number, tr: Transform, opacityMul: number) {
+    const kb = kenBurns(c.kenBurns, r.progress);
+    const sh = shake(c.shake ?? 0, t);
     this.drawLayer(src.tex, src.w, src.h, {
       fit: c.fit ?? 'cover',
       zoom: kb.zoom * sh.zoom,
@@ -500,7 +512,6 @@ export class Renderer {
       chroma: c.chroma, mask: c.mask && c.mask.shape !== 'none' ? c.mask : undefined,
       effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local * (c.effectSpeed ?? 1),
     });
-    return true;
   }
 
   private setBlend(mode: Clip['blend']) {
