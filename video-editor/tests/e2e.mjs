@@ -1764,7 +1764,16 @@ try {
     typeof L === 'number' && Math.abs(L + 14) <= 1.5 ? ok(`Lautheit angeglichen: ${L} LUFS (Ziel −14), Gesamt ×${pd.masterVolume}`) : fail('Lautheit ' + JSON.stringify(pd.loudness) + ' ' + pd.masterVolume);
     // F4: Kompressor je Spur – „Stark“ (+10 dB Aufholen) macht die Spur lauter → Lautheit neu angleichen ändert den Gesamt-Regler
     {
-      const m1 = pd.masterVolume;
+      const normalize = async () => {
+        await page.click('[data-testid=mix-normalize]');
+        await page.waitForFunction(() => document.querySelector('[data-testid=mix-normalize]')?.disabled, null, { timeout: 5000 }).catch(() => {});
+        await page.waitForFunction(() => !document.querySelector('[data-testid=mix-normalize]')?.disabled, null, { timeout: 180000 }).catch(() => {});
+        await sleep(500);
+        return (await saved()).masterVolume;
+      };
+      // Nur diese Spur hören (Solo), damit die Messung genau ihre Lautheit zeigt
+      await page.click(`[data-testid="mix-solo-${k}"]`);
+      const m1 = await normalize();
       await page.locator(`[data-testid="comp-ch-${k}"]`).scrollIntoViewIfNeeded();
       await page.click(`[data-testid="comp-ch-${k}"]`);
       await page.click('[data-testid=comp-preset-stark]');
@@ -1773,13 +1782,9 @@ try {
       pd = await saved();
       const cp = pd.tracks?.[k]?.comp;
       cp?.on && cp.ratio === 8 && cp.makeup === 10 ? ok(`Kompressor auf ${k}: Schwelle ${cp.threshold} dB, ${cp.ratio}:1, +${cp.makeup} dB`) : fail('Kompressor ' + JSON.stringify(cp));
-      await page.click('[data-testid=mix-normalize]');
-      await page.waitForFunction(() => document.querySelector('[data-testid=mix-normalize]')?.disabled, null, { timeout: 5000 }).catch(() => {});
-      await page.waitForFunction(() => !document.querySelector('[data-testid=mix-normalize]')?.disabled, null, { timeout: 180000 }).catch(() => {});
-      await sleep(500);
-      pd = await saved();
-      const m2 = pd.masterVolume;
-      Math.abs(Math.log10(m2 / m1) * 20) > 1 ? ok(`Kompressor wirkt im gerechneten Ton: Gesamt-Regler ${m1} → ${m2} für −14 LUFS`) : fail(`Kompressor ohne Wirkung: ${m1} → ${m2}`);
+      const m2 = await normalize();
+      Math.abs(Math.log10(m2 / m1) * 20) > 1 ? ok(`Kompressor wirkt im gerechneten Ton (Solo ${k}): Gesamt-Regler ${m1} → ${m2} für −14 LUFS`) : fail(`Kompressor ohne Wirkung: ${m1} → ${m2}`);
+      await page.click(`[data-testid="mix-solo-${k}"]`);
       await page.click('[data-testid=comp-on]');
       pd = await saved();
       pd.tracks?.[k]?.comp?.on === false ? ok('Kompressor ausgeschaltet') : fail('Kompressor aus');
