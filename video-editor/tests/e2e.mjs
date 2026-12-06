@@ -490,6 +490,7 @@ try {
   let webm = null;
   for (let i = 0; i < await vclips.count(); i++) if (/clip/i.test(await vclips.nth(i).innerText())) webm = vclips.nth(i);
   await selectClip(webm);
+  const savedEarly = async () => { await sleep(1300); return page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('projects').objectStore('projects').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].data); }; })); };
   await tool('clip-speed'); await page.click('[data-testid=reverse]'); await page.click('[data-testid=curve-custom]');
   {
     await page.waitForSelector('[data-testid=speed-pts]');
@@ -498,7 +499,7 @@ try {
     const sv = await page.locator('[data-testid=speed-pts] svg').boundingBox();
     await page.mouse.move(p1.x + p1.width / 2, p1.y + p1.height / 2); await page.mouse.down();
     await page.mouse.move(p1.x + p1.width / 2, sv.y + sv.height * 0.12, { steps: 6 }); await page.mouse.up();
-    const pdS = await saved();
+    const pdS = await savedEarly();
     const wc = pdS.clips.find((c) => c.speedCurve === 'custom');
     wc?.speedPts?.length === 5 && wc.speedPts[1] > 3 ? ok(`Eigene Tempo-Keyframes: ${wc.speedPts.join(' · ')}×`) : fail('Tempo-Punkte ' + JSON.stringify(wc && { c: wc.speedCurve, p: wc.speedPts }));
   }
@@ -523,7 +524,7 @@ try {
   await closePanel();
   step('Editor: Zuschneiden, Spiegeln, Drehen, Standbild, Kopieren/Einfügen, Gruppe, Format');
   // Gespeicherten Projektstand direkt aus IndexedDB lesen (Autosave nach 0,8 s)
-  const saved = async () => { await sleep(1300); return page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('projects').objectStore('projects').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].data); }; })); };
+  const saved = savedEarly;
   await selectClip(vclips.nth(1));
   await tool('clip-crop');
   await page.click('[data-testid=flip-x]'); await page.click('[data-testid=rotate90]'); await page.click('[data-testid=crop-1\\:1]');
