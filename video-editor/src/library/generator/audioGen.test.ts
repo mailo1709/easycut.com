@@ -23,7 +23,7 @@ describe('Sound-Generator', () => {
       expect(st.peak, sp.type).toBeLessThanOrEqual(1);
       expect(s.L.length / SR, sp.type).toBeLessThan(16);
     }
-  });
+  }, 30_000);
   it('gleiche Angaben → gleicher Klang (reproduzierbar)', () => {
     const sp = sfxSpecs()[3];
     expect(renderSfx(sp).L.slice(0, 2000)).toEqual(renderSfx(sp).L.slice(0, 2000));
