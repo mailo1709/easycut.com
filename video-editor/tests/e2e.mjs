@@ -1774,7 +1774,8 @@ try {
       const cp = pd.tracks?.[k]?.comp;
       cp?.on && cp.ratio === 8 && cp.makeup === 10 ? ok(`Kompressor auf ${k}: Schwelle ${cp.threshold} dB, ${cp.ratio}:1, +${cp.makeup} dB`) : fail('Kompressor ' + JSON.stringify(cp));
       await page.click('[data-testid=mix-normalize]');
-      await page.waitForFunction((m) => !/gemessen|angeglichen …/.test(document.querySelector('[data-testid=mix-normalize]')?.textContent || ''), null, { timeout: 180000 }).catch(() => {});
+      await page.waitForFunction(() => document.querySelector('[data-testid=mix-normalize]')?.disabled, null, { timeout: 5000 }).catch(() => {});
+      await page.waitForFunction(() => !document.querySelector('[data-testid=mix-normalize]')?.disabled, null, { timeout: 180000 }).catch(() => {});
       await sleep(500);
       pd = await saved();
       const m2 = pd.masterVolume;
