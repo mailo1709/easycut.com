@@ -25,7 +25,7 @@ let device: 'webgpu' | 'wasm' = 'wasm';
 const stopper = new InterruptableStoppingCriteria();
 
 async function pickDevice(force?: string): Promise<'webgpu' | 'wasm'> {
-  if (force === 'wasm') return 'wasm';
+  if (force === 'wasm') return 'wasm'; // nur für Tests: Prozessor erzwingen
   try {
     const gpu = (self.navigator as any).gpu;
     const a = gpu && (await gpu.requestAdapter());
@@ -42,6 +42,7 @@ self.onmessage = async (e: MessageEvent) => {
   try {
     if (!gen) {
       device = await pickDevice(force);
+      if (device === 'wasm' && force !== 'wasm') throw new Error('Dieses Gerät hat kein passendes WebGPU – die Sprach-KI braucht iPadOS 26 / Safari 26 oder neuer (bzw. aktuelles Chrome/Edge).');
       post({ type: 'status', text: `Sprach-KI wird geladen (${device === 'webgpu' ? 'Grafikchip' : 'Prozessor'}) …` });
       gen = await pipeline('text-generation', LLM_ID, { dtype: LLM_DTYPE, device } as any);
     }

@@ -512,10 +512,17 @@ try {
   await selectClip(page.locator('[data-testid=clip-overlay]').first());
   await tool('clip-chroma'); await page.click('[data-testid=chroma-green]'); await closePanel();
   await selectClip(page.locator('[data-testid=clip-voice]').first());
-  await tool('clip-voice'); await page.click('[data-testid=vfx-radio]'); await page.click('[data-testid=vfx-apply]');
-  await page.waitForFunction(() => /Stimme bearbeitet/.test(document.body.innerText), null, { timeout: 30000 });
+  await tool('clip-voice');
+  // Restaurierung: Übersteuerung prüfen, Wind + Hall + Abrunden mit anwenden
+  await page.click('[data-testid=restore-check]');
+  await page.waitForSelector('[data-testid=restore-clipinfo]', { timeout: 20000 });
+  const clipInfo = await page.locator('[data-testid=restore-clipinfo]').innerText();
+  await page.check('[data-testid=restore-wind]'); await page.check('[data-testid=restore-dereverb]'); await page.check('[data-testid=restore-declip]');
+  await page.click('[data-testid=vfx-radio]'); await page.click('[data-testid=vfx-apply]');
+  await page.waitForFunction(() => /Stimme bearbeitet/.test(document.body.innerText), null, { timeout: 60000 });
   await closePanel();
-  ok('Chroma Key + Radio-Stimme angewendet');
+  /dBFS/.test(clipInfo) ? ok(`Audio-Restaurierung (Wind, Hall, Übersteuerung, Spektral-Rauschminderung) + Radio-Stimme · Prüfung: ${clipInfo}`) : fail('Restaurierung ' + clipInfo);
+  ok('Chroma Key angewendet');
   const txtBefore = await page.locator('[data-testid=clip-text]').count();
   await openPanel('edit'); await page.click('[data-testid=tile-templates]'); await page.click('[data-testid=tpl-mystery]');
   await sleep(500);
@@ -1083,6 +1090,28 @@ try {
     const gx = pd.clips.find((c) => c.id === c0.id).grade?.gain?.x ?? 0;
     gx > 0.8 && red[0] - red[2] > base[0] - base[2] + 8 ? ok(`Farbrad „Lichter“ Richtung Rot: Vorschau röter (R−B ${Math.round(base[0] - base[2])} → ${Math.round(red[0] - red[2])})`) : fail(`Farbrad: x ${gx}, R−B ${base[0] - base[2]} → ${red[0] - red[2]}`);
     await page.locator('[data-testid=wheel-gain-reset]').click();
+    // Echte Finger-Geste (iPad): Punkt in der Mitte anfassen und nach rechts (Rot) ziehen → relativ, ohne Sprung
+    {
+      const gp = page.locator('[data-testid=wheel-gamma-pad]');
+      await gp.scrollIntoViewIfNeeded();
+      const b = await gp.boundingBox();
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      const base2 = await rgbNow();
+      await touch('touchStart', [{ x: cx, y: cy }]);
+      for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: cx + (b.width * 0.4 * i) / 8, y: cy }]);
+      await touch('touchEnd', []);
+      pd = await saved();
+      const gm = pd.clips.find((c) => c.id === c0.id).grade?.gamma;
+      const red2 = await rgbNow();
+      gm && gm.x > 0.65 && Math.abs(gm.y) < 0.1 && red2[0] - red2[2] > base2[0] - base2[2] + 5 ? ok(`Farbrad per Finger (Mitten → Rot, x ${gm.x.toFixed(2)}): Vorschau röter (R−B ${Math.round(base2[0] - base2[2])} → ${Math.round(red2[0] - red2[2])})`) : fail('Farbrad Touch ' + JSON.stringify({ gm, base2, red2 }));
+      // Doppeltippen setzt zurück
+      await touch('touchStart', [{ x: cx, y: cy - 20 }]); await touch('touchEnd', []);
+      await page.waitForTimeout(80);
+      await touch('touchStart', [{ x: cx, y: cy - 20 }]); await touch('touchEnd', []);
+      pd = await saved();
+      const gm2 = pd.clips.find((c) => c.id === c0.id).grade?.gamma;
+      !gm2 || (gm2.x === 0 && gm2.y === 0) ? ok('Doppeltippen setzt das Farbrad zurück') : fail('Doppeltipp ' + JSON.stringify(gm2));
+    }
 
     await page.click('[data-testid=ctab-kurven]');
     await page.click('[data-testid=curve-preset-s]');
@@ -2194,7 +2223,14 @@ try {
     }
     await page.click('[data-testid=doc-safezones]');
     const pdz = await saved();
-    if (pdz.height > pdz.width) { await page.waitForSelector('[data-testid=safe-zones]'); ok('TikTok-Rand in der Vorschau eingeblendet'); }
+    if (pdz.height > pdz.width) {
+      await page.waitForSelector('[data-testid=safe-zones]');
+      const hTik = await page.locator('[data-testid=safe-zones] > div').nth(1).boundingBox();
+      await page.click('[data-testid=safe-instagram]');
+      const hIg = await page.locator('[data-testid=safe-zones] > div').nth(1).boundingBox();
+      hIg.height > hTik.height + 5 ? ok(`Sicherheitsbereiche je Plattform: unten TikTok ${Math.round(hTik.height)} px → Instagram ${Math.round(hIg.height)} px`) : fail('Safe-Zone Instagram ' + JSON.stringify({ hTik, hIg }));
+      await page.click('[data-testid=safe-tiktok]');
+    }
     else ok(`Querformat (${pdz.width}×${pdz.height}): TikTok-Rand bewusst nicht eingeblendet`);
     await page.click('[data-testid=safe-zones-off]');
     await page.waitForSelector('[data-testid=safe-zones-off]', { state: 'detached' });

@@ -5,7 +5,8 @@ import { getAsset, putAsset } from '../../engine/assets';
 import { useProject } from '../../store/projectStore';
 import { baseClip } from '../../store/actions';
 import { toast } from '../../store/uiStore';
-import { extractAudio, processVoice, VOICE_FX } from '../../library/audioTools';
+import { extractAudio, processVoice, VOICE_FX, decodeAsset } from '../../library/audioTools';
+import { findClipping } from '../../library/restore';
 import { registerPanel } from '../panels/registry';
 import { registerClipTools } from '../editor/clipTools';
 import { Row } from './controls';
@@ -64,6 +65,8 @@ function VoiceSection({ c }: { c: Clip }) {
   const a = getAsset(c.assetId);
   const [denoise, setDenoise] = useState(true);
   const [norm, setNorm] = useState(true);
+  const [wind, setWind] = useState(false), [dr, setDr] = useState(false), [dc, setDc] = useState(false), [strength, setStrength] = useState(0.5);
+  const [clipInfo, setClipInfo] = useState<string | null>(null);
   const [fx, setFx] = useState(c.voiceFx ?? 'clean');
   const { busy, run } = useBusy();
   if (!a || a.kind !== 'audio') return <p className="text-sm text-slate-400">Für Audio-Clips (Voiceover).</p>;
@@ -78,8 +81,21 @@ function VoiceSection({ c }: { c: Clip }) {
         <label className="flex items-center gap-3 min-h-[44px] text-sm"><input type="checkbox" className="w-5 h-5" checked={denoise} onChange={(e) => setDenoise(e.target.checked)} /> Rauschen entfernen (Brummen, Zischen, Pausen)</label>
         <label className="flex items-center gap-3 min-h-[44px] text-sm"><input type="checkbox" className="w-5 h-5" checked={norm} onChange={(e) => setNorm(e.target.checked)} /> Lautheit angleichen (≈ −16 LUFS)</label>
       </div>
+      <Row label="Restaurierung" right={<button className="opt !min-h-[30px] !text-xs" data-testid="restore-check" onClick={() => run('Prüfe auf Übersteuerung …', async () => {
+        const buf = await decodeAsset(a);
+        const r = findClipping(Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)), buf.sampleRate);
+        setClipInfo(r.count ? `⚠️ ${r.count}× übersteuert (Spitze ${r.peakDb.toFixed(1)} dBFS) bei ${r.seconds.slice(0, 6).map((s) => s.toFixed(1) + ' s').join(', ')}${r.seconds.length > 6 ? ' …' : ''}` : `✓ Keine Übersteuerung (Spitze ${r.peakDb.toFixed(1)} dBFS)`);
+        if (r.count) setDc(true);
+      })}>Übersteuerung prüfen</button>}>
+        {clipInfo && <div className={`text-xs ${clipInfo.startsWith('✓') ? 'text-ok' : 'text-warn'}`} data-testid="restore-clipinfo">{clipInfo}</div>}
+        <label className="flex items-center gap-3 min-h-[44px] text-sm"><input type="checkbox" className="w-5 h-5" checked={wind} onChange={(e) => setWind(e.target.checked)} data-testid="restore-wind" /> Wind reduzieren (Tiefen-Rumpeln)</label>
+        <label className="flex items-center gap-3 min-h-[44px] text-sm"><input type="checkbox" className="w-5 h-5" checked={dr} onChange={(e) => setDr(e.target.checked)} data-testid="restore-dereverb" /> Hall reduzieren (Raumklang)</label>
+        <label className="flex items-center gap-3 min-h-[44px] text-sm"><input type="checkbox" className="w-5 h-5" checked={dc} onChange={(e) => setDc(e.target.checked)} data-testid="restore-declip" /> Übersteuerung abrunden</label>
+        <label className="flex items-center gap-2 text-xs text-slate-400">Stärke <input type="range" min={0.1} max={1} step={0.05} value={strength} onChange={(e) => setStrength(+e.target.value)} className="flex-1" data-testid="restore-strength" /> <span className="tabular-nums w-8">{Math.round(strength * 100)} %</span></label>
+        <p className="text-[11px] text-slate-500">Läuft komplett auf dem Gerät. Das Ergebnis ist eine neue Datei – das Original bleibt in der Mediathek, Rückgängig stellt es wieder her.</p>
+      </Row>
       <button className="opt-on w-full" disabled={!!busy} data-testid="vfx-apply" onClick={() => run('Stimme wird bearbeitet …', async () => {
-        const na = await processVoice(a, { denoise, normalize: norm, fx });
+        const na = await processVoice(a, { denoise, normalize: norm, fx, wind, dereverb: dr, declip: dc, strength });
         putAsset(na);
         useProject.getState().commit((d) => { const x = d.clips.find((k) => k.id === c.id); if (x) { x.assetId = na.id; x.voiceFx = fx; } });
         toast('Stimme bearbeitet – Rückgängig stellt das Original her', 'ok');

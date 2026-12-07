@@ -4,7 +4,7 @@ import { Renderer } from '../engine/renderer';
 import { attachRenderer, togglePlay, requestStill } from '../engine/player';
 import { useProject } from '../store/projectStore';
 import { useUI } from '../store/uiStore';
-import { SAFE } from '../ai/doctor';
+import { SAFE_ZONES, type SafePlatform } from '../ai/doctor';
 import { updateText } from '../store/actions';
 import { previewDragHandler } from './previewDrag';
 import { useColor, scopeTap } from '../color/colorStore';
@@ -23,6 +23,8 @@ export default function Preview() {
   const [err, setErr] = useState<string | null>(null);
   const fullscreen = useUI((s) => s.fullscreen);
   const safeZones = useUI((s) => s.safeZones);
+  const safePlatform = useUI((s) => s.safePlatform);
+  const SZ = SAFE_ZONES[safePlatform];
   const sel = useProject((s) => s.project?.data.clips.find((c) => c.id === s.selectedId));
   const pw = useProject((s) => s.project?.data.width ?? 1080);
   const ph = useProject((s) => s.project?.data.height ?? 1920);
@@ -139,12 +141,16 @@ export default function Preview() {
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => (drag.current = null)} />
           {safeZones && size.h > size.w && (
             <div className="absolute inset-0 pointer-events-none text-[10px] text-white/90" data-testid="safe-zones">
-              <div className="absolute inset-x-0 top-0 bg-red-500/25 border-b border-dashed border-red-300/80 grid place-items-center" style={{ height: `${SAFE.top * 100}%` }}>Folge ich · Für dich</div>
-              <div className="absolute inset-x-0 bottom-0 bg-red-500/25 border-t border-dashed border-red-300/80 p-1.5 flex flex-col justify-end" style={{ height: `${(1 - SAFE.bottom) * 100}%` }}><b>@deinname</b><span>Beschreibung #hashtags …</span><span>♫ Originalton</span></div>
-              <div className="absolute right-0 bg-red-500/25 border-l border-dashed border-red-300/80 flex flex-col items-center justify-end gap-2 pb-2 text-base" style={{ top: '38%', bottom: `${(1 - SAFE.bottom) * 100}%`, width: `${(1 - SAFE.right) * 100}%` }}>♥<span>💬</span><span>🔖</span><span>↗</span></div>
+              <div className="absolute inset-x-0 top-0 bg-black/45 border-b border-dashed border-white/40 grid place-items-center" style={{ height: `${SZ.top * 100}%` }}>{SZ.topText}</div>
+              <div className="absolute inset-x-0 bottom-0 bg-black/45 border-t border-dashed border-white/40 p-1.5 flex flex-col justify-end" style={{ height: `${(1 - SZ.bottom) * 100}%` }}>{SZ.bottomText.map((t, i) => (i ? <span key={t}>{t}</span> : <b key={t}>{t}</b>))}</div>
+              <div className="absolute right-0 bg-black/45 border-l border-dashed border-white/40 flex flex-col items-center justify-end gap-2 pb-2 text-base" style={{ top: '38%', bottom: `${(1 - SZ.bottom) * 100}%`, width: `${(1 - SZ.right) * 100}%` }}>{SZ.rightText.map((t) => <span key={t}>{t}</span>)}</div>
+              <div className="absolute border border-white/25 rounded-sm" style={{ left: `${SZ.left * 100}%`, right: `${(1 - SZ.right) * 100}%`, top: `${SZ.top * 100}%`, bottom: `${(1 - SZ.bottom) * 100}%` }} />
             </div>
           )}
-          {safeZones && <button className="absolute top-1 right-1 z-10 text-[10px] px-1.5 py-0.5 rounded bg-black/70" onClick={() => useUI.getState().setSafeZones(false)} data-testid="safe-zones-off">TikTok-Rand ✕</button>}
+          {safeZones && <div className="absolute top-1 right-1 z-10 flex gap-1 text-[10px]">
+            {(Object.keys(SAFE_ZONES) as SafePlatform[]).map((p) => <button key={p} className={`px-1.5 py-0.5 rounded ${p === safePlatform ? 'bg-white text-black' : 'bg-black/70'}`} onClick={() => useUI.getState().setSafePlatform(p)} data-testid={`safe-${p}`}>{SAFE_ZONES[p].label.split(' ')[0]}</button>)}
+            <button className="px-1.5 py-0.5 rounded bg-black/70" onClick={() => useUI.getState().setSafeZones(false)} data-testid="safe-zones-off" aria-label="Sicherheitsbereiche ausblenden">✕</button>
+          </div>}
           {compare && (
             <>
               {refUrl && <img src={refUrl} alt="Referenz" className="absolute inset-0 w-full h-full object-contain bg-black pointer-events-none" style={{ clipPath: `inset(0 ${(1 - split) * 100}% 0 0)` }} data-testid="compare-ref" />}

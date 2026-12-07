@@ -11,40 +11,50 @@ export default function ColorWheel({ id, label, hint, value, onChange, fine = fa
   const w = value ?? ZERO_WHEEL;
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef(false);
-  const start = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
-  const lastTap = useRef(0);
+  const start = useRef<{ px: number; py: number; x: number; y: number; k: number } | null>(null);
+  const moved = useRef(false);
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const downAt = useRef(0);
+  const clampR = (x: number, y: number) => { const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } if (Math.hypot(x, y) < 0.04) { x = 0; y = 0; } return { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 }; };
   const at = (e: React.PointerEvent) => {
     const r = ref.current!.getBoundingClientRect();
-    let x = ((e.clientX - r.left) / r.width) * 2 - 1, y = 1 - ((e.clientY - r.top) / r.height) * 2;
-    const d = Math.hypot(x, y);
-    if (d > 1) { x /= d; y /= d; }
-    // Nahe der Mitte einrasten
-    if (Math.hypot(x, y) < 0.04) { x = 0; y = 0; }
-    return { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 };
+    return clampR(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
   };
   const down = (e: React.PointerEvent) => {
+    e.preventDefault();
     const now = Date.now();
-    if (now - lastTap.current < 300) { onChange({ ...w, x: 0, y: 0 }, false); lastTap.current = 0; return; }
-    lastTap.current = now;
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    // Doppeltippen (zwei kurze Tipper ohne Ziehen an fast derselben Stelle) = Rad zurücksetzen
+    const lt = lastTap.current;
+    if (lt && now - lt.t < 350 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 24) { lastTap.current = null; onChange({ ...w, x: 0, y: 0 }, false); return; }
+    ref.current!.setPointerCapture(e.pointerId);
     useProject.getState().beginGesture();
-    drag.current = true;
-    if (fine) { start.current = { px: e.clientX, py: e.clientY, x: w.x, y: w.y }; return; }
+    drag.current = true; moved.current = false; downAt.current = now;
+    const r = ref.current!.getBoundingClientRect();
+    const puckX = r.left + (0.5 + w.x / 2) * r.width, puckY = r.top + (0.5 - w.y / 2) * r.height;
+    const onPuck = Math.hypot(e.clientX - puckX, e.clientY - puckY) < Math.max(22, r.width * 0.12);
+    // Fein-Modus oder Punkt direkt angefasst: Punkt relativ verschieben (Finger verdeckt ihn nicht, kein Sprung)
+    if (fine || onPuck) { start.current = { px: e.clientX, py: e.clientY, x: w.x, y: w.y, k: fine ? 0.25 : 1 }; return; }
+    start.current = null;
     onChange({ ...w, ...at(e) }, true);
   };
   const move = (e: React.PointerEvent) => {
     if (!drag.current) return;
-    if (fine && start.current) {
-      // Feinmodus: Punkt folgt der Bewegung nur zu einem Viertel (präzise mit Finger/Pencil)
-      const r = ref.current!.getBoundingClientRect(), s0 = start.current;
-      let x = s0.x + ((e.clientX - s0.px) / r.width) * 2 * 0.25, y = s0.y - ((e.clientY - s0.py) / r.height) * 2 * 0.25;
-      const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
-      onChange({ ...w, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 }, true);
+    const s0 = start.current;
+    if (s0 && Math.hypot(e.clientX - s0.px, e.clientY - s0.py) < 2 && !moved.current) return;
+    moved.current = true;
+    if (s0) {
+      const r = ref.current!.getBoundingClientRect();
+      onChange({ ...w, ...clampR(s0.x + ((e.clientX - s0.px) / r.width) * 2 * s0.k, s0.y - ((e.clientY - s0.py) / r.height) * 2 * s0.k) }, true);
       return;
     }
     onChange({ ...w, ...at(e) }, true);
   };
-  const up = () => { if (drag.current) { drag.current = false; useProject.getState().undoIfUnchanged(); } };
+  const up = (e: React.PointerEvent) => {
+    if (!drag.current) return;
+    drag.current = false;
+    lastTap.current = !moved.current && Date.now() - downAt.current < 300 ? { t: Date.now(), x: e.clientX, y: e.clientY } : null;
+    useProject.getState().undoIfUnchanged();
+  };
   const changed = w.x !== 0 || w.y !== 0 || w.l !== 0;
   return (
     <div className="flex flex-col items-center gap-1 min-w-0" data-testid={`wheel-${id}`}>
@@ -59,7 +69,7 @@ export default function ColorWheel({ id, label, hint, value, onChange, fine = fa
           <div className="absolute left-1/2 top-[8%] bottom-[8%] w-px bg-black/20" />
           <div className="absolute top-1/2 left-[8%] right-[8%] h-px bg-black/20" />
         </div>
-        <div className="absolute w-4 h-4 -ml-2 -mt-2 rounded-full border-2 border-white shadow pointer-events-none"
+        <div className="absolute w-5 h-5 -ml-2.5 -mt-2.5 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.6)] pointer-events-none"
           style={{ left: `${50 + w.x * 50}%`, top: `${50 - w.y * 50}%`, background: wheelColor(w) }} />
       </div>
       <input type="range" min={-1} max={1} step={0.01} value={w.l} className="w-full max-w-[150px]" aria-label={`${label} Helligkeit`} data-testid={`wheel-${id}-l`}

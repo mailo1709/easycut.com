@@ -7,6 +7,22 @@ export const LLM_FILES = ['config.json', 'generation_config.json', 'tokenizer.js
 export const LLM_MB = 1230;
 export const llmUrl = (f: string) => `https://huggingface.co/${LLM_ID}/resolve/main/${f}`;
 
+/**
+ * Kann dieses Gerät die Sprach-KI ausführen? Nötig ist WebGPU mit 16-bit-Shadern (iPad/iPhone ab iPadOS/iOS 26,
+ * aktuelles Chrome/Edge am Computer). Ohne WebGPU wäre sie über den Prozessor extrem langsam und stürzt mit
+ * dem 1,2-GB-Modell wegen Speichermangel ab – deshalb dann ehrlich „nicht geeignet“ statt eines Absturzes.
+ */
+export async function llmSupport(): Promise<{ ok: boolean; why: string }> {
+  try {
+    const gpu = (navigator as any).gpu;
+    if (!gpu) return { ok: false, why: 'Dieser Browser hat kein WebGPU (nötig ab iPadOS 26 / Safari 26 oder aktuellem Chrome/Edge).' };
+    const a = await gpu.requestAdapter();
+    if (!a) return { ok: false, why: 'WebGPU ist da, aber kein Grafikchip verfügbar.' };
+    if (!a.features?.has('shader-f16')) return { ok: false, why: 'Der Grafikchip kann keine 16-bit-Rechnung (shader-f16), die das Modell braucht.' };
+    return { ok: true, why: 'Grafikchip (WebGPU) – geeignet' };
+  } catch (e: any) { return { ok: false, why: 'WebGPU-Prüfung fehlgeschlagen: ' + (e?.message ?? e) }; }
+}
+
 export async function llmStatus(): Promise<{ ready: boolean; bytes: number }> {
   if (!('caches' in self)) return { ready: false, bytes: 0 };
   const c = await caches.open(LLM_CACHE);

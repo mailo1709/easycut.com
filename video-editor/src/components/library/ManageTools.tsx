@@ -130,6 +130,8 @@ export function ItemSheet() {
             {a.duration ? <span>Länge {fmtTime(a.duration)}</span> : null}
             {a.bpm ? <span>Tempo {Math.round(a.bpm)} BPM</span> : null}
             {a.width ? <span>{a.width} × {a.height}</span> : null}
+            {a.tech?.summary ? <span className="text-slate-300" data-testid="asset-tech">{a.tech.summary}</span> : null}
+            {a.tech?.logGuess || a.tech?.hdr || a.tech?.dolbyVision ? <span className="text-warn">HDR/Log-Material: In der Farbseite ggf. einen Umwandlungs-Look (LUT) anwenden – der Export ist SDR (Rec.709).</span> : null}
             <span>Format {(a.path.split('.').pop() ?? '?').toUpperCase()}{a.size ? ' · ' + fmtBytes(a.size) : ''}</span>
             {a.license && <span className="truncate">Lizenz: {a.license}</span>}
             {a.author && <span className="truncate">Von: {a.author}</span>}

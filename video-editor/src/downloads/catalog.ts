@@ -1,4 +1,4 @@
-// Paketkatalog des Download-Centers. Volle Mengen ≈ 150 GB; der „50-GB-Plan“ (PLAN_50) lädt gezielt weniger je Paket.
+// Paketkatalog des Download-Centers. Volle Mengen ≈ 200 GB; der „50-GB-Plan“ (PLAN_50) lädt gezielt weniger je Paket.
 import type { AssetCategory } from '../types';
 import type { Kind, SourceId } from './sources';
 
@@ -46,6 +46,9 @@ export const CATALOG: PackageDef[] = [
   V('zeitlupe', 'Zeitlupe', '🐌', 200, ['slow motion', 'slowmotion', 'splash slow motion', 'slow motion water', 'slow motion hair']),
   V('zeitraffer', 'Zeitraffer', '⏩', 200, ['timelapse', 'time lapse', 'hyperlapse', 'clouds timelapse', 'night timelapse', 'stars timelapse']),
   V('gaming', 'Gaming-Look', '🎮', 200, ['neon', 'retro arcade', 'cyberpunk', 'futuristic', 'glitch', 'synthwave', 'hud']),
+  V('architektur', 'Gebäude & Architektur', '🏛️', 300, ['architecture', 'building', 'skyscraper', 'church', 'castle', 'interior', 'facade', 'construction site']),
+  V('alltag', 'Alltag', '☕', 400, ['coffee', 'cooking', 'office work', 'shopping', 'home', 'morning routine', 'typing laptop', 'supermarket', 'commute']),
+  V('doku', 'Doku-B-Roll', '📽️', 400, ['documentary', 'archive', 'old film', 'factory', 'farm', 'village', 'hands working', 'craft', 'library', 'map']),
 
   M('spannend', 'Spannend', '😬', ['suspense', 'tension', 'thriller', 'mystery', 'dramatic', 'investigation']),
   M('traurig', 'Traurig', '😢', ['sad piano', 'melancholic', 'emotional', 'sad strings', 'nostalgic', 'heartbreak']),
@@ -80,6 +83,9 @@ export const CATALOG: PackageDef[] = [
   I('gaming', 'Gaming-Look', '🎮', 2000, ['neon', 'cyberpunk', 'retro', 'arcade', 'futuristic', 'synthwave']),
   I('abstrakt', 'Abstrakt', '🌀', 2500, ['abstract', 'fractal', 'geometric', 'liquid', 'smoke', 'colorful', 'pattern']),
   I('sticker', 'Sticker (transparent)', '⭐', 3000, ['emoji', 'arrow', 'icon', 'star', 'heart', 'speech bubble', 'badge', 'frame', 'sticker', 'cartoon'], { kind: 'sticker', sources: ['pixabay'], avgMB: 0.25 }),
+  I('filmkorn', 'Filmkörnung & Staub', '🎞️', 800, ['film grain', 'film texture', 'dust scratches', 'old film overlay', 'noise texture'], { category: 'overlay', avgMB: 0.6 }),
+  I('licht', 'Licht & Schatten', '💡', 1500, ['light leak', 'light rays', 'shadow leaves', 'window shadow', 'sun rays', 'lens flare', 'bokeh lights'], { category: 'overlay', avgMB: 0.5 }),
+  I('doku', 'Doku-Elemente', '🗺️', 1500, ['old map', 'old paper', 'newspaper', 'vintage photo', 'document', 'stamp', 'polaroid frame', 'notebook paper']),
   I('overlay', 'Overlays', '✨', 2000, ['light leak', 'bokeh', 'lens flare', 'film grain', 'dust', 'smoke overlay', 'sparkle', 'rain overlay', 'snow overlay'], { category: 'overlay', avgMB: 0.5 }),
 ];
 
@@ -92,6 +98,8 @@ export const estimateBytes = (p: PackageDef, target = p.target) => target * p.av
  */
 export const PLAN_50: Record<string, number> = Object.fromEntries([
   ...['natur', 'meer', 'stadt', 'weltraum', 'horror', 'hintergrund', 'greenscreen', 'cinematic', 'reisen', 'drohne', 'menschen', 'fahrzeuge', 'technik', 'sport', 'zeitlupe', 'zeitraffer', 'gaming'].map((s) => [`video-${s}`, 60]),
+  ...['architektur', 'alltag', 'doku'].map((s) => [`video-${s}`, 30]),
+  ['image-filmkorn', 300], ['image-licht', 500], ['image-doku', 500],
   ...['spannend', 'traurig', 'episch', 'chill', 'horror', 'lustig', 'elektronisch'].map((s) => [`music-${s}`, 190]),
   ...['whoosh', 'hit', 'impact', 'riser', 'ambience', 'horror', 'comedy', 'ui', 'natur', 'drop', 'explosion', 'film', 'gaming'].map((s) => [`sfx-${s}`, 1540]),
   ...['hintergrund', 'natur', 'textur', 'menschen', 'fahrzeuge', 'architektur', 'stadt', 'technik', 'gaming', 'abstrakt'].map((s) => [`image-${s}`, 2000]),

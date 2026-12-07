@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { generate, stopGenerate, type LlmResult } from '../ai/llm';
-import { llmStatus } from '../ai/llmModel';
+import { llmStatus, llmSupport } from '../ai/llmModel';
 import type { ChatMsg } from '../ai/llmPrompts';
 import { toast } from '../store/uiStore';
 
@@ -16,6 +16,10 @@ export function useLlmRun() {
     if (!(await llmStatus()).ready) {
       toast('Erst die Sprach-KI laden: Download-Center → „🧠 Sprach-KI“ (~1,2 GB, einmalig, im WLAN)', 'info');
       return null;
+    }
+    if (!(globalThis as any).__llmForce) {
+      const sup = await llmSupport();
+      if (!sup.ok) { toast('Sprach-KI geht auf diesem Gerät nicht: ' + sup.why, 'error'); return null; }
     }
     setText(''); setResult(null); setRunning(true); setStatus('Sprach-KI startet …');
     try {
