@@ -1454,7 +1454,9 @@ try {
       await page.evaluate(() => document.activeElement?.blur?.());
       await goto(tc.start + tc.duration / 2);
       const p0 = await px();
-      await selectClip(tSel);
+      // Neuer Text ist schon ausgewählt (nochmal antippen = Doppeltipp → Schnell-Eingabe)
+      if (!(await page.locator('[data-testid=tool-clip-text]').isVisible()) && !(await page.locator('[data-testid=tool-all]').isVisible())) await selectClip(tSel);
+      if (await page.locator('[data-testid=text-quick]').isVisible()) await page.click('[data-testid=text-quick-done]');
       await tool('clip-text');
       await page.waitForSelector('[data-testid=text-fine]');
       await page.locator('[data-testid=text-ls]').fill('30');
