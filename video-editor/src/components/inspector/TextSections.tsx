@@ -104,9 +104,9 @@ function TextFineSection({ id, t }: { id: string; t: TextStyle }) {
       )}
       <div className="flex items-center gap-1.5 flex-wrap">
         <input className="field !py-1.5 !text-xs flex-1 min-w-[120px]" placeholder="Name der Vorlage" value={name} onChange={(e) => setName(e.target.value)} data-testid="text-tpl-name" />
-        <button className="opt !min-h-[34px] !text-xs" data-testid="text-tpl-save" onClick={async () => { await saveTextStyle(name || t.content.slice(0, 24) || 'Meine Vorlage', t); setName(''); }}>⭐ Als Vorlage</button>
+        <button className="opt !min-h-[34px] !text-xs" data-testid="text-tpl-save" onClick={async () => { await saveTextStyle(name.trim() || t.content.replace(/\s+/g, ' ').slice(0, 24) || 'Meine Vorlage', t); }}>⭐ Als Vorlage</button>
         <button className="opt !min-h-[34px] !text-xs" data-testid="text-tpl-export" title="Als Datei sichern/teilen"
-          onClick={() => { const n = name || t.content.slice(0, 24) || 'Text-Vorlage'; shareOrDownload(new File([textToFile(n, t)], `${n.replace(/[^\wäöüÄÖÜß -]/g, '').trim() || 'Text'}.easycut-text.json`, { type: 'application/json' })); }}>⤓ Datei</button>
+          onClick={() => { const n = name.trim() || t.content.replace(/\s+/g, ' ').slice(0, 24) || 'Text-Vorlage'; shareOrDownload(new File([textToFile(n, t)], `${n.replace(/[^\wäöüÄÖÜß -]/g, '').trim() || 'Text'}.easycut-text.json`, { type: 'application/json' })); }}>⤓ Datei</button>
       </div>
     </div>
   );

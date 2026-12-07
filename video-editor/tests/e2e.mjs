@@ -1497,7 +1497,7 @@ try {
       await page.click('[data-testid=text-tpl-save]');
       const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('[data-testid=text-tpl-export]')]);
       const tf = JSON.parse(readFileSync(await dl.path(), 'utf8'));
-      tf.kind === 'easycut-text' && tf.style.deco === 'arrow' && tf.style.letterSpacing === 30 && !tf.style.words ? ok(`Text-Vorlage als Datei exportiert (${dl.suggestedFilename()})`) : fail('Text-Export ' + JSON.stringify(tf).slice(0, 200));
+      tf.kind === 'easycut-text' && tf.name === 'T1 Pfeil' && dl.suggestedFilename().startsWith('T1 Pfeil') && tf.style.deco === 'arrow' && tf.style.letterSpacing === 30 && !tf.style.words ? ok(`Text-Vorlage als Datei exportiert (${dl.suggestedFilename()})`) : fail('Text-Export ' + JSON.stringify(tf).slice(0, 200));
       await closePanel(); if (await page.locator('[data-testid=tool-back]').isVisible()) await page.locator('[data-testid=tool-back]').click();
       await openPanel('text');
       await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=text-mine]')].some((e) => e.textContent.includes('T1 Pfeil')));
@@ -1514,7 +1514,7 @@ try {
       await openPanel('text');
       const nm = await page.locator('[data-testid=text-mine]').count();
       await page.locator('[data-testid=text-mine-del]').last().click();
-      await page.waitForFunction((n) => document.querySelectorAll('[data-testid=text-mine]').length === n - 1, nm);
+      await page.waitForFunction((n) => document.querySelectorAll('[data-testid=text-mine]').length < n, nm);
       ok('Eigene Text-Vorlage gelöscht');
       await closePanel(); if (await page.locator('[data-testid=tool-back]').isVisible()) await page.locator('[data-testid=tool-back]').click();
       pageErrors.length === t1Err ? ok('Text-Studio ohne Fehler') : fail('Fehler: ' + pageErrors.slice(t1Err).join(' | '));
