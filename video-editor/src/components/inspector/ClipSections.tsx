@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import LumaPicker from './LumaPicker';
 import { AdjustSection } from './AiSections';
 import { LutSection } from './LutSection';
@@ -6,6 +7,7 @@ import type { Clip } from '../../types';
 import { updateClip, setTransition, maxDurationFor } from '../../store/actions';
 import { getAsset } from '../../engine/assets';
 import { useProject } from '../../store/projectStore';
+import { toast } from '../../store/uiStore';
 import { FILTERS, KENBURNS } from '../../engine/effects';
 import TransitionGrid from '../transitions/TransitionGrid';
 import { Row, Slider, Seg, pct, sec } from './controls';
@@ -146,6 +148,7 @@ function SceneFormat({ c }: { c: Clip }) {
             onClick={() => set(c, { frame: o.id === '0' ? undefined : { aspect: Number(o.id), bg: fr?.bg ?? 'blur', color: fr?.color } })}>{o.label}</button>
         ))}
       </div>
+      <ReframeButton c={c} />
       {fr && (
         <div className="flex items-center gap-1 mt-1.5">
           <Seg value={fr.bg} options={[{ id: 'blur', label: 'Unschärfe' }, { id: 'color', label: 'Farbe' }, { id: 'none', label: 'Projekt-Hintergrund' }]} onChange={(v) => set(c, { frame: { ...fr, bg: v } })} />
@@ -154,4 +157,27 @@ function SceneFormat({ c }: { c: Clip }) {
       )}
     </Row>
   );
+}
+
+/** Smart Reframing im Projekt: Person finden (lokale Freistell-KI) und den Ausschnitt per Keyframes mitführen */
+function ReframeButton({ c }: { c: Clip }) {
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    const { canReframe, reframeKeys } = await import('../../export/formatFactoryCore');
+    if (!canReframe(c)) { toast('Geht nur bei Bild/Video mit „Füllen“ und ohne eigene Bewegung (Keyframes/Transformieren).'); return; }
+    const a = getAsset(c.assetId);
+    const d = useProject.getState().project?.data;
+    if (!a?.width || !a.height || !d) { toast('Bildgröße des Mediums unbekannt.'); return; }
+    setBusy(true);
+    try {
+      const { personCenters } = await import('../../export/formatFactory');
+      const cs = await personCenters(c);
+      const keys = reframeKeys(cs, a.width / a.height, c.frame?.aspect ?? d.width / d.height, c.duration);
+      if (!cs.some((x) => x.u !== null)) toast('Keine Person im Bild gefunden – Ausschnitt bleibt mittig.');
+      else if (!keys.length) toast('Person ist schon gut im Bild.');
+      else { set(c, { keyframes: keys }); toast(`Ausschnitt folgt der Person (${keys.length} Punkte) – rückgängig mit ⌘Z`); }
+    } catch (e: any) { toast('Reframing fehlgeschlagen: ' + (e?.message ?? e)); }
+    setBusy(false);
+  };
+  return <button className="mt-1.5 w-full px-2 py-2 rounded-lg text-xs bg-ink-700 disabled:opacity-50" disabled={busy} onClick={run} data-testid="smart-reframe">{busy ? 'Suche Person …' : 'Person im Bild halten (Smart Reframing)'}</button>;
 }

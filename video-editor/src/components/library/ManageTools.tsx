@@ -86,6 +86,25 @@ export function SelectionBar({ keys }: { keys: string[] }) {
         try { const k = await projectFromAssets([...ids]); clear(); useUI.getState().setModal('ki'); toast(`${k} Medien im neuen Projekt – jetzt Stil wählen und schneiden lassen`, 'ok'); }
         catch (err: any) { toast(err.message, 'error'); }
       }}>✨ KI-Video</button>
+      <select className="field !w-auto !py-1.5 !text-xs" value="" disabled={!n || !!busy} data-testid="sel-batch" aria-label="Stapelverarbeitung" onChange={async (e) => {
+        const act = e.target.value; const list = [...ids];
+        try {
+          if (act === 'proxy') { const { makeProxies } = await import('../../library/proxy'); setBusy('Proxys …'); const k = await makeProxies(list); toast(`${k} Proxy${k === 1 ? '' : 's'} erstellt (nur Videos ohne Proxy)`, 'ok'); }
+          if (act === 'info') { const { batchMediaInfo } = await import('../../library/batch'); const k = await batchMediaInfo(list, (d, t) => setBusy(`Lese ${d}/${t} …`)); toast(`${k} Videos: Bildrate, Codec, HDR/Log gelesen`, 'ok'); }
+          if (act === 'tags') {
+            const { clipStatus } = await import('../../vision/clipModel');
+            if (!(await clipStatus()).ready) { toast('Erst die Bild-KI im Download-Center laden', 'info'); return; }
+            const { autoTag } = await import('../../vision/tagger');
+            const r = await autoTag((await db.assets.bulkGet(list)).filter((a): a is Asset => !!a), (pp, l) => setBusy(`${Math.round(pp * 100)} % ${l}`));
+            toast(`${r.tagged} Medien verschlagwortet`, 'ok');
+          }
+        } catch (err: any) { toast(err.message, 'error'); } finally { setBusy(''); }
+      }}>
+        <option value="">Stapel …</option>
+        <option value="proxy">Proxys erstellen (flüssige 4K-Vorschau)</option>
+        <option value="info">Kamera-Daten lesen (fps, ProRes, HDR, Log)</option>
+        <option value="tags">Stichwörter per Bild-KI</option>
+      </select>
       <button className="opt !min-h-[38px] !text-xs" disabled={!n} data-testid="sel-move" onClick={async () => {
         if (moveKind) { setMoveKind(null); return; }
         const a = await db.assets.get([...ids][0]);

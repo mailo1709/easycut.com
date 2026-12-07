@@ -199,6 +199,10 @@ try {
   await page.waitForFunction(() => /2 verschoben nach Soundeffekte · whoosh/.test(document.body.innerText));
   const whoosh = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const db = r.result; const q = db.transaction('assets').objectStore('assets').getAll(); q.onsuccess = () => { res(q.result.filter((a) => a.category === 'sfx' && a.sub === 'whoosh').length); db.close(); }; }; }));
   whoosh >= 2 && (await assetCount('sfx')) === sfxPrev ? ok(`Mehrere Sounds auf einmal zur Art „whoosh“ verschoben (${whoosh} whoosh)`) : fail('Mehrfach-Verschieben');
+  // Stapel-Menü: Kamera-Daten lesen (bei Sounds: 0 Videos, aber ehrliche Meldung)
+  await picks2.nth(0).click();
+  await page.selectOption('[data-testid=sel-batch]', 'info');
+  await page.waitForFunction(() => /Videos: Bildrate, Codec/.test(document.body.innerText), null, { timeout: 8000 }).then(() => ok('Stapelverarbeitung: Kamera-Daten lesen läuft'), () => fail('Stapel-Menü ohne Rückmeldung'));
   await page.click('[data-testid=sel-done]');
   await page.click('[data-testid=dc-tab-import]');
   (await page.locator('[data-testid=dc-recommended] > div').count()) >= 8 ? ok('Empfohlene Quellen mit Links sichtbar') : fail('Empfehlungsliste fehlt');
