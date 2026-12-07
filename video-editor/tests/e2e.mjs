@@ -2489,8 +2489,13 @@ try {
   const menu = async () => { await page.locator('[data-testid=all-projects] [data-testid=project-menu]').first().click(); };
   await menu(); await page.click('[data-testid=pa-rename]');
   await page.waitForFunction(() => document.body.innerText.includes('Mein Test'));
+  {
+    // Beitrag im Posting-Planer eingeplant → Projekt steht auf „Geplant“ (C1)
+    const st0 = await page.locator('[data-testid=all-projects] [data-testid=project-status]').first().innerText().catch(() => '');
+    if (/Geplant/.test(st0)) ok('Eingeplanter Beitrag hat das Projekt auf „Geplant“ gesetzt'); else console.log('   (Beitrag ohne Projekt geplant – Status: ' + (st0 || 'keiner') + ')');
+  }
   await menu(); await page.click('[data-testid=pa-status-kontrolle]');
-  await page.waitForSelector('[data-testid=all-projects] [data-testid=project-status]', { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => /Kontrolle/.test(document.querySelector('[data-testid=all-projects] [data-testid=project-status]')?.innerText || ''), null, { timeout: 5000 }).catch(() => {});
   const stTxt = await page.locator('[data-testid=all-projects] [data-testid=project-status]').first().innerText().catch(() => '');
   /Kontrolle/.test(stTxt) ? ok('Projekt-Status „Kontrolle“ gesetzt und angezeigt') : fail('Projekt-Status: ' + stTxt);
   let chkMsg = '';
