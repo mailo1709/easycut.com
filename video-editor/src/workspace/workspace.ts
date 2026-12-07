@@ -24,6 +24,6 @@ export async function importMoneyFile(file: File, defaultStatus: MoneyStatus) {
   const parts = [`${fresh.length} Einträge importiert`];
   if (dup) parts.push(`${dup} doppelt übersprungen`);
   if (r.skipped.length) parts.push(`${r.skipped.length} Zeilen übersprungen`);
-  toast(parts.join(', '), fresh.length ? 'ok' : r.skipped.length ? 'error' : 'info');
+  toast(parts.join(', '), fresh.length ? 'ok' : r.rows.length ? 'info' : 'error');
   return { ...r, added: fresh.length, dup };
 }
