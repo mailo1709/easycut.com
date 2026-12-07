@@ -83,3 +83,17 @@ export const LOUDNESS_TARGETS: { id: string; label: string; lufs: number; hint: 
   { id: 'youtube', label: 'YouTube', lufs: -14, hint: 'Standard bei YouTube' },
   { id: 'ruhig', label: 'Ruhig', lufs: -18, hint: 'für Doku oder Musik mit viel Dynamik' },
 ];
+
+// ── Kompressor je Spur ──
+import type { TrackComp } from '../types';
+export const COMP_PRESETS: { id: string; label: string; comp: Omit<TrackComp, 'on'> }[] = [
+  { id: 'sprache', label: '🎙 Sprache', comp: { threshold: -24, ratio: 3, attack: 0.005, release: 0.15, makeup: 6 } },
+  { id: 'musik', label: '🎵 Musik sanft', comp: { threshold: -18, ratio: 2, attack: 0.02, release: 0.3, makeup: 3 } },
+  { id: 'stark', label: '💥 Stark', comp: { threshold: -30, ratio: 6, attack: 0.003, release: 0.1, makeup: 10 } },
+];
+export const DEFAULT_COMP: TrackComp = { on: true, ...COMP_PRESETS[0].comp };
+/** Statische Kennlinie (ohne Knie): Ausgangspegel in dB für einen Eingangspegel in dB */
+export function compCurveDb(c: Omit<TrackComp, 'on'>, inDb: number): number {
+  const out = inDb <= c.threshold ? inDb : c.threshold + (inDb - c.threshold) / Math.max(1, c.ratio);
+  return out + c.makeup;
+}

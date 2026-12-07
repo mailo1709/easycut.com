@@ -156,6 +156,17 @@ Jeder Schritt ist eine eigene Etappe: Build, Unit-Tests, Browser-Test auf Handy 
     - Clips mit eigener Bewegung (Keyframes/Position) oder „Einpassen“ werden nicht verschoben.
     - Ohne erkannte Person bleibt der Ausschnitt mittig.
     - Mehrere Formate dauern entsprechend länger als ein einzelner Export.
+- **F4 (Editing-Upgrade) erledigt.**
+  - **Eigene Bewegungskurve (Bézier):** Unter „Keyframes“ gibt es die Bewegung „✏️ Eigene Kurve“. Zwei Griffe lassen sich ziehen, auch über den Rahmen hinaus (Über-/Unterschwingen). Dazu gibt es fünf Vorlagen.
+  - **Keyframes kopieren/einfügen:** „📋 Kopieren“ merkt sich die Bewegung. „📥 Einfügen“ setzt sie ab dem Abspielkopf ein, auf demselben oder einem anderen Clip. Was nicht mehr in den Clip passt, wird abgeschnitten und gemeldet.
+  - **Bewegungsunschärfe:** Sie wird aus der echten Keyframe-Bewegung berechnet (2–12 Zwischenbilder innerhalb der Verschlusszeit), in Vorschau und Export. Ohne Bewegung kostet sie nichts.
+  - **Eigene Tempo-Keyframes:** Unter Tempo gibt es „✏️ Eigene“ mit 2 bis 8 Punkten (0,1× bis 4×) zum Ziehen. Der Ton folgt dem Tempo.
+  - **Kompressor je Spur** im Mischpult: Voreinstellungen Sprache, Musik sanft und Stark oder eigene Werte, mit Kennlinie. Er wirkt beim Abspielen, im Export und bei der Lautheitsmessung.
+  - **Grading auf Einstellungsebenen:** Das gab es schon. Die ganze Farbseite (Looks, Räder, Kurven, Fenster, LUTs) wirkt auch auf eine Effekt-Ebene und damit auf alles darunter. Das ist jetzt per Test abgesichert.
+  - Ehrliche Grenzen:
+    - Die Bewegungsunschärfe gilt für Video-, Bild- und Sticker-Clips mit Keyframes. Sie gilt nicht für Texte und nicht für Bewegung im Video selbst (z. B. eine schwenkende Kamera).
+    - Die Keyframe-Zwischenablage gilt nur in der laufenden Sitzung.
+    - Der Kompressor zeigt keine eigene Pegelreduktion an; die Kennlinie zeigt die Einstellung.
 
 ---
 

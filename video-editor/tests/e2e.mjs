@@ -490,7 +490,20 @@ try {
   let webm = null;
   for (let i = 0; i < await vclips.count(); i++) if (/clip/i.test(await vclips.nth(i).innerText())) webm = vclips.nth(i);
   await selectClip(webm);
-  await tool('clip-speed'); await page.click('[data-testid=reverse]'); await page.click('[data-testid=curve-bullet]'); await closePanel();
+  const savedEarly = async () => { await sleep(1300); return page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('projects').objectStore('projects').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].data); }; })); };
+  await tool('clip-speed'); await page.click('[data-testid=reverse]'); await page.click('[data-testid=curve-custom]');
+  {
+    await page.waitForSelector('[data-testid=speed-pts]');
+    await page.click('[data-testid=speed-pt-add]');
+    const p1 = await page.locator('[data-testid=speed-pt-1]').boundingBox();
+    const sv = await page.locator('[data-testid=speed-pts] svg').boundingBox();
+    await page.mouse.move(p1.x + p1.width / 2, p1.y + p1.height / 2); await page.mouse.down();
+    await page.mouse.move(p1.x + p1.width / 2, sv.y + sv.height * 0.12, { steps: 6 }); await page.mouse.up();
+    const pdS = await savedEarly();
+    const wc = pdS.clips.find((c) => c.speedCurve === 'custom');
+    wc?.speedPts?.length === 5 && wc.speedPts[1] > 3 ? ok(`Eigene Tempo-Keyframes: ${wc.speedPts.join(' · ')}×`) : fail('Tempo-Punkte ' + JSON.stringify(wc && { c: wc.speedCurve, p: wc.speedPts }));
+  }
+  await page.click('[data-testid=curve-bullet]'); await closePanel();
   const sfxBefore = await page.locator('[data-testid=clip-sfx]').count();
   await tool('clip-audio'); await page.click('[data-testid=detach-audio]');
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid=clip-sfx]').length > n, sfxBefore, { timeout: 20000 });
@@ -511,7 +524,7 @@ try {
   await closePanel();
   step('Editor: Zuschneiden, Spiegeln, Drehen, Standbild, Kopieren/Einfügen, Gruppe, Format');
   // Gespeicherten Projektstand direkt aus IndexedDB lesen (Autosave nach 0,8 s)
-  const saved = async () => { await sleep(1300); return page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('projects').objectStore('projects').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].data); }; })); };
+  const saved = savedEarly;
   await selectClip(vclips.nth(1));
   await tool('clip-crop');
   await page.click('[data-testid=flip-x]'); await page.click('[data-testid=rotate90]'); await page.click('[data-testid=crop-1\\:1]');
@@ -1319,6 +1332,22 @@ try {
     const shot = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64');
     const sat = await page.evaluate(async (b) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = 36; t.height = 64; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 36, 64); const d = g.getImageData(0, 0, 36, 64).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); return s / (d.length / 4); }, shot);
     adj && adj.filter === 'noir' && sat < 8 ? ok(`Effekt-Ebene (Noir) färbt alles darunter schwarz-weiß (Buntheit ${sat.toFixed(1)})`) : fail(`Effekt-Ebene: ${JSON.stringify(adj && { f: adj.filter })} Buntheit ${sat}`);
+    // F4: Farbkorrektur (Look/Räder) auf der Effekt-Ebene wirkt auf alles darunter
+    {
+      const adjLoc = page.locator(`[data-testid^="clip-"][data-clip="${adj.id}"]`);
+      await selectClip(adjLoc);
+      await tool('clip-color');
+      await page.waitForSelector('[data-testid=color-panel]');
+      await page.click('[data-testid=ctab-looks]');
+      await page.click('[data-testid=look-sunset]');
+      await closePanel();
+      await sleep(600);
+      const shot2 = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64');
+      const rgb = await page.evaluate(async (b) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = 36; t.height = 64; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 36, 64); const d = g.getImageData(0, 0, 36, 64).data; const s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k]; return s.map((v) => v / (d.length / 4)); }, shot2);
+      pd = await saved();
+      const adj2 = pd.clips.find((c) => c.id === adj.id);
+      adj2.grade && rgb[0] > rgb[2] + 3 ? ok(`Grading auf der Effekt-Ebene: Look „Sonnenuntergang“ färbt das Schwarz-Weiß-Bild warm (R ${rgb[0].toFixed(0)} > B ${rgb[2].toFixed(0)})`) : fail('Grading Effekt-Ebene ' + JSON.stringify({ g: adj2.grade, rgb }));
+    }
     await back();
     // 5) Animation: eingebaute „Aufploppen“, eigene speichern und auf einen Text legen
     const ovClip = page.locator(`[data-testid^="clip-"][data-clip="${newest.id}"]`);
@@ -1334,6 +1363,49 @@ try {
     await page.click('[data-testid=anim-save]');
     await page.waitForSelector('[data-testid=anim-mine]');
     await closePanel(); await back();
+    // F4: eigene Bézier-Kurve, Bewegungsunschärfe aus der Keyframe-Bewegung, Keyframes kopieren/einfügen
+    {
+      const f4Err = pageErrors.length;
+      pd = await saved();
+      let oc2 = pd.clips.find((c) => c.id === newest.id);
+      const k0 = oc2.keyframes[0].t, k1 = oc2.keyframes[1].t;
+      await selectClip(ovClip);
+      await tool('clip-transform');
+      await page.locator('[aria-label^="Keyframe "]').nth(1).click();
+      await page.click('[data-testid=kf-ease-custom]');
+      await page.waitForSelector('[data-testid=kf-bez]');
+      const hb = await page.locator('[data-testid=kf-bez-h1]').boundingBox();
+      const sb = await page.locator('[data-testid=kf-bez] svg').boundingBox();
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down();
+      await page.mouse.move(sb.x + sb.width * 0.15, sb.y + sb.height * 0.15, { steps: 6 }); await page.mouse.up();
+      pd = await saved(); oc2 = pd.clips.find((c) => c.id === newest.id);
+      const kb = oc2.keyframes.find((k) => Math.abs(k.t - k1) < 0.02);
+      kb?.ease === 'custom' && kb.bez?.[1] > 1 ? ok(`Eigene Bézier-Kurve gezogen: ${kb.bez.join(', ')} (überschwingt)`) : fail('Bézier ' + JSON.stringify(kb));
+      await closePanel();
+      // Unschärfe: gleiches Bild mit und ohne Unschärfe vergleichen (mitten in der Bewegung)
+      const goto = async (tt) => { await page.keyboard.press('Home'); for (let i = 0; i < Math.round(tt * 30); i++) await page.keyboard.press('ArrowRight'); await sleep(600); };
+      const px = async () => { const b64 = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64'); return page.evaluate(async (b) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = 90; t.height = 160; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 90, 160); return Array.from(g.getImageData(0, 0, 90, 160).data); }, b64); };
+      await goto(oc2.start + (k0 + k1) / 2);
+      const pA = await px();
+      await tool('clip-transform');
+      await page.locator('[data-testid=kf-blur]').fill('0.8');
+      await closePanel();
+      await sleep(400);
+      const pB = await px();
+      let diff = 0; for (let i = 0; i < pA.length; i++) diff += Math.abs(pA[i] - pB[i]); diff /= pA.length;
+      pd = await saved(); oc2 = pd.clips.find((c) => c.id === newest.id);
+      oc2.motionBlur === 0.8 && diff > 0.3 ? ok(`Bewegungsunschärfe 80 %: Vorschau mitten in der Bewegung verwischt (Δ ${diff.toFixed(2)})`) : fail('Unschärfe ' + JSON.stringify({ mb: oc2.motionBlur, diff }));
+      // Kopieren und am zweiten Keyframe wieder einfügen → Bewegung wiederholt sich
+      await tool('clip-transform');
+      await page.click('[data-testid=kf-copy]');
+      await page.locator('[aria-label^="Keyframe "]').nth(1).click();
+      await page.click('[data-testid=kf-paste]');
+      pd = await saved(); oc2 = pd.clips.find((c) => c.id === newest.id);
+      const ts = oc2.keyframes.map((k) => +k.t.toFixed(3));
+      ts.length === 3 && Math.abs(ts[2] - (k1 + (k1 - k0))) < 0.02 ? ok(`Keyframes kopiert und am Abspielkopf eingefügt: ${ts.join(' / ')} s`) : fail('Einfügen ' + JSON.stringify(ts));
+      await closePanel(); await back();
+      pageErrors.length === f4Err ? ok('Keyframe-Werkzeuge ohne Fehler') : fail('Fehler: ' + pageErrors.slice(f4Err).join(' | '));
+    }
     await tl.evaluate((el) => { el.scrollTop = 0; });
     await selectClip(page.locator('[data-testid=clip-text]').first());
     const textId = await page.locator('[data-testid=clip-text]').first().getAttribute('data-clip');
@@ -1690,6 +1762,33 @@ try {
     pd = await saved();
     const L = pd.loudness?.measured;
     typeof L === 'number' && Math.abs(L + 14) <= 1.5 ? ok(`Lautheit angeglichen: ${L} LUFS (Ziel −14), Gesamt ×${pd.masterVolume}`) : fail('Lautheit ' + JSON.stringify(pd.loudness) + ' ' + pd.masterVolume);
+    // F4: Kompressor je Spur – „Stark“ (+10 dB Aufholen) macht die Spur lauter → Lautheit neu angleichen ändert den Gesamt-Regler
+    {
+      const normalize = async () => {
+        await page.click('[data-testid=mix-normalize]');
+        await page.waitForFunction(() => document.querySelector('[data-testid=mix-normalize]')?.disabled, null, { timeout: 5000 }).catch(() => {});
+        await page.waitForFunction(() => !document.querySelector('[data-testid=mix-normalize]')?.disabled, null, { timeout: 180000 }).catch(() => {});
+        await sleep(500);
+        return (await saved()).masterVolume;
+      };
+      // Nur diese Spur hören (Solo), damit die Messung genau ihre Lautheit zeigt
+      await page.click(`[data-testid="mix-solo-${k}"]`);
+      const m1 = await normalize();
+      await page.locator(`[data-testid="comp-ch-${k}"]`).scrollIntoViewIfNeeded();
+      await page.click(`[data-testid="comp-ch-${k}"]`);
+      await page.click('[data-testid=comp-preset-stark]');
+      await page.waitForSelector('[data-testid=comp-curve]');
+      await page.locator('[data-testid=comp-ratio]').fill('8');
+      pd = await saved();
+      const cp = pd.tracks?.[k]?.comp;
+      cp?.on && cp.ratio === 8 && cp.makeup === 10 ? ok(`Kompressor auf ${k}: Schwelle ${cp.threshold} dB, ${cp.ratio}:1, +${cp.makeup} dB`) : fail('Kompressor ' + JSON.stringify(cp));
+      const m2 = await normalize();
+      Math.abs(Math.log10(m2 / m1) * 20) > 1 ? ok(`Kompressor wirkt im gerechneten Ton (Solo ${k}): Gesamt-Regler ${m1} → ${m2} für −14 LUFS`) : fail(`Kompressor ohne Wirkung: ${m1} → ${m2}`);
+      await page.click(`[data-testid="mix-solo-${k}"]`);
+      await page.click('[data-testid=comp-on]');
+      pd = await saved();
+      pd.tracks?.[k]?.comp?.on === false ? ok('Kompressor ausgeschaltet') : fail('Kompressor aus');
+    }
     await page.screenshot({ path: out + `${DEVICE}-mixer.png` });
     await closePanel();
     pageErrors.length === mixErr0 ? ok('Mischpult ohne Fehler') : fail('Fehler im Mischpult: ' + pageErrors.slice(mixErr0).join(' | '));
