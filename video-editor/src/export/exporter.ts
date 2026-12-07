@@ -7,7 +7,8 @@ import { renderMix } from '../engine/audio';
 import { encodeWav } from '../engine/wav';
 import { loadAssets } from '../engine/assets';
 import { ensureFont } from '../engine/text';
-import { muxWithAudio, encodeWithFFmpeg } from './ffmpegFallback';
+import { muxWithAudio, encodeWithFFmpeg, encodeProRes } from './ffmpegFallback';
+import type { BitrateMode, ProResProfile } from './exportCenter';
 
 export interface ExportOptions {
   bitrate: number; // bit/s
@@ -18,7 +19,11 @@ export interface ExportOptions {
   signal: AbortSignal;
   forceFFmpeg?: boolean;
   /** Video-Codec: H.264 (überall abspielbar) oder HEVC/H.265 (kleinere Dateien, nur wenn das Gerät es kann) */
-  codec?: 'h264' | 'hevc';
+  codec?: 'h264' | 'hevc' | 'prores';
+  /** Bitraten-Modus: variabel (kleiner, Standard) oder konstant (gleichmäßig, für manche Plattformen/Schnittprogramme) */
+  bitrateMode?: BitrateMode;
+  /** ProRes-Profil (nur codec = 'prores'): 0 Proxy, 1 LT, 2 422, 3 HQ */
+  prores?: ProResProfile;
   /** Nur einen Bereich exportieren (In/Out) */
   range?: { from: number; to: number };
 }
@@ -31,13 +36,13 @@ const H264_CANDIDATES = ['avc1.640028', 'avc1.64002a', 'avc1.4d0028', 'avc1.4d00
 // HEVC Main-Profil, Level 4.1 / 5.0 / 5.1 / 5.2
 const HEVC_CANDIDATES = ['hvc1.1.6.L123.B0', 'hvc1.1.6.L150.B0', 'hvc1.1.6.L153.B0', 'hvc1.1.6.L156.B0'];
 
-export async function pickVideoConfig(w: number, h: number, fps: number, bitrate: number, codec: 'h264' | 'hevc' = 'h264'): Promise<VideoEncoderConfig | null> {
+export async function pickVideoConfig(w: number, h: number, fps: number, bitrate: number, codec: 'h264' | 'hevc' = 'h264', bitrateMode: BitrateMode = 'variable'): Promise<VideoEncoderConfig | null> {
   if (typeof (window as any).VideoEncoder === 'undefined') return null;
   for (const c of codec === 'hevc' ? HEVC_CANDIDATES : H264_CANDIDATES) {
     for (const hw of ['prefer-hardware', 'no-preference'] as const) {
       const cfg: VideoEncoderConfig = codec === 'hevc'
-        ? { codec: c, width: w, height: h, bitrate, framerate: fps, hevc: { format: 'hevc' }, hardwareAcceleration: hw } as any
-        : { codec: c, width: w, height: h, bitrate, framerate: fps, avc: { format: 'avc' }, hardwareAcceleration: hw } as any;
+        ? { codec: c, width: w, height: h, bitrate, bitrateMode, framerate: fps, hevc: { format: 'hevc' }, hardwareAcceleration: hw } as any
+        : { codec: c, width: w, height: h, bitrate, bitrateMode, framerate: fps, avc: { format: 'avc' }, hardwareAcceleration: hw } as any;
       try {
         const s = await VideoEncoder.isConfigSupported(cfg);
         if (s.supported) return s.config ?? cfg;
@@ -64,7 +69,8 @@ export async function detectCapabilities() {
   const v120 = await pickVideoConfig(1080, 1920, 120, 20e6);
   const v4k = await pickVideoConfig(2160, 3840, 30, 40e6);
   const a = await pickAudioConfig();
-  return { video: !!v, videoCodec: v?.codec, audio: !!a, hevc: !!hevc, fps120: !!v120, uhd: !!v4k };
+  const cbr = await pickVideoConfig(1080, 1920, 30, 10e6, 'h264', 'constant');
+  return { video: !!v, videoCodec: v?.codec, audio: !!a, hevc: !!hevc, fps120: !!v120, uhd: !!v4k, cbr: !!cbr && (cbr as any).bitrateMode === 'constant' };
 }
 
 /** Exportgröße: kurze Seite = short, lange Seite passend (gerade Zahlen für H.264) */
@@ -113,8 +119,27 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
   };
 
   try {
+    if (opts.codec === 'prores') {
+      // ── ProRes (.mov) über ffmpeg.wasm: verlustfreie PNG-Einzelbilder → prores_ks, Ton als PCM ──
+      onProgress(0, 'ffmpeg.wasm wird geladen …');
+      const profile = opts.prores ?? 0;
+      const blob = await encodeProRes(
+        frames, fps, profile,
+        async (i) => { await renderAt(i); return new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), 'image/png')); },
+        encodeWav(mix),
+        (p) => onProgress(p * 0.97, `ProRes wird kodiert (langsam) … Bild ${Math.round(p * frames)}/${frames}`),
+        signal,
+      );
+      onProgress(1, 'Fertig');
+      return { blob, method: `ffmpeg.wasm (ProRes ${['Proxy', 'LT', '422', 'HQ'][profile]} + PCM, MOV)`, seconds: (performance.now() - t0) / 1000, thumb };
+    }
     const codec = opts.codec ?? 'h264';
-    const vcfg = opts.forceFFmpeg ? null : await pickVideoConfig(W, H, fps, opts.bitrate, codec);
+    const mode = opts.bitrateMode ?? 'variable';
+    let vcfg = opts.forceFFmpeg ? null : await pickVideoConfig(W, H, fps, opts.bitrate, codec, mode);
+    // Konstante Bitrate nicht möglich? Ehrlich auf variabel zurückfallen und das im Ergebnis vermerken
+    let cbrFallback = false;
+    if (vcfg && mode === 'constant' && (vcfg as any).bitrateMode !== 'constant') { cbrFallback = true; }
+    if (!vcfg && mode === 'constant' && !opts.forceFFmpeg) { vcfg = await pickVideoConfig(W, H, fps, opts.bitrate, codec, 'variable'); cbrFallback = !!vcfg; }
     if (!vcfg && codec === 'hevc') throw new Error('HEVC wird auf diesem Gerät in dieser Größe nicht unterstützt – bitte H.264 wählen.');
     if (!vcfg) {
       // ── Kompletter ffmpeg.wasm-Fallback ──
@@ -124,9 +149,9 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
         async (i) => { await renderAt(i); return new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), 'image/jpeg', 0.92)); },
         encodeWav(mix),
         (p) => onProgress(p * 0.97, `Kodieren (ffmpeg) … Bild ${Math.round(p * frames)}/${frames}`),
-        signal, opts.bitrate,
+        signal, opts.bitrate, mode === 'constant',
       );
-      return { blob, method: 'ffmpeg.wasm (x264 + AAC)', seconds: (performance.now() - t0) / 1000, thumb };
+      return { blob, method: `ffmpeg.wasm (x264 ${mode === 'constant' ? 'CBR' : 'VBR'} + AAC)`, seconds: (performance.now() - t0) / 1000, thumb };
     }
 
     const acfg = await pickAudioConfig();
@@ -183,7 +208,7 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
     if (encErr) throw encErr;
     muxer.finalize();
     let blob = new Blob([target.buffer], { type: 'video/mp4' });
-    let method = `WebCodecs (${vcfg.codec}${acfg ? ' + AAC' : ''})`;
+    let method = `WebCodecs (${vcfg.codec} ${cbrFallback ? 'VBR – konstant nicht unterstützt' : mode === 'constant' ? 'CBR' : 'VBR'}${acfg ? ' + AAC' : ''})`;
     if (!acfg) {
       onProgress(0.92, 'Ton wird mit ffmpeg.wasm hinzugefügt …');
       blob = await muxWithAudio(new Uint8Array(target.buffer), encodeWav(mix));

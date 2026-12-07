@@ -48,6 +48,7 @@ export async function encodeWithFFmpeg(
   onProgress: (p: number) => void,
   signal: AbortSignal,
   bitrate: number,
+  cbr = false,
 ): Promise<Blob> {
   const ff = await getFFmpeg();
   logFn = null;
@@ -64,7 +65,9 @@ export async function encodeWithFFmpeg(
     const name = `seg${s}.mp4`;
     const code = await ff.exec([
       '-framerate', String(fps), '-i', 'f%04d.jpg', '-c:v', 'libx264', '-preset', 'ultrafast',
-      '-b:v', `${Math.round(bitrate / 1000)}k`, '-pix_fmt', 'yuv420p', '-r', String(fps), name,
+      '-b:v', `${Math.round(bitrate / 1000)}k`,
+      ...(cbr ? ['-minrate', `${Math.round(bitrate / 1000)}k`, '-maxrate', `${Math.round(bitrate / 1000)}k`, '-bufsize', `${Math.round(bitrate / 2000)}k`, '-x264-params', 'nal-hrd=cbr'] : []),
+      '-pix_fmt', 'yuv420p', '-r', String(fps), name,
     ]);
     if (code !== 0) throw new Error('ffmpeg: Kodieren fehlgeschlagen');
     for (let k = 0; k < n; k++) await ff.deleteFile(`f${String(k).padStart(4, '0')}.jpg`).catch(() => {});
@@ -77,4 +80,47 @@ export async function encodeWithFFmpeg(
   const out = (await ff.readFile('out.mp4')) as Uint8Array;
   for (const f of [...segs, 'list.txt', 'a.wav', 'out.mp4']) await ff.deleteFile(f).catch(() => {});
   return new Blob([out], { type: 'video/mp4' });
+}
+
+/**
+ * ProRes (prores_ks) in MOV: PNG-Einzelbilder (verlustfrei) in 1-Sekunden-Segmenten kodieren,
+ * dann ohne Neukodierung zusammenfügen und den Ton als PCM (16 bit) anfügen.
+ */
+export async function encodeProRes(
+  frames: number,
+  fps: number,
+  profile: 0 | 1 | 2 | 3,
+  renderPng: (i: number) => Promise<Blob>,
+  wav: Blob,
+  onProgress: (p: number) => void,
+  signal: AbortSignal,
+): Promise<Blob> {
+  const ff = await getFFmpeg();
+  logFn = null;
+  const SEG = Math.max(1, Math.round(fps));
+  const segs: string[] = [];
+  try {
+    for (let s = 0; s * SEG < frames; s++) {
+      const n = Math.min(SEG, frames - s * SEG);
+      for (let k = 0; k < n; k++) {
+        if (signal.aborted) throw new DOMException('Abgebrochen', 'AbortError');
+        const i = s * SEG + k;
+        await ff.writeFile(`p${String(k).padStart(4, '0')}.png`, await u8(await renderPng(i)));
+        onProgress((i + 0.5) / frames);
+      }
+      const name = `seg${s}.mov`;
+      const code = await ff.exec(['-framerate', String(fps), '-i', 'p%04d.png', '-c:v', 'prores_ks', '-profile:v', String(profile), '-vendor', 'apl0', '-pix_fmt', 'yuv422p10le', '-r', String(fps), name]);
+      for (let k = 0; k < n; k++) await ff.deleteFile(`p${String(k).padStart(4, '0')}.png`).catch(() => {});
+      if (code !== 0) throw new Error('ffmpeg: ProRes-Kodierung fehlgeschlagen');
+      segs.push(name);
+    }
+    await ff.writeFile('list.txt', new TextEncoder().encode(segs.map((s) => `file '${s}'`).join('\n')));
+    await ff.writeFile('a.wav', await u8(wav));
+    const code = await ff.exec(['-f', 'concat', '-safe', '0', '-i', 'list.txt', '-i', 'a.wav', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'pcm_s16le', '-shortest', 'out.mov']);
+    if (code !== 0) throw new Error('ffmpeg: Zusammenfügen fehlgeschlagen');
+    const out = (await ff.readFile('out.mov')) as Uint8Array;
+    return new Blob([out], { type: 'video/quicktime' });
+  } finally {
+    for (const f of [...segs, 'list.txt', 'a.wav', 'out.mov']) await ff.deleteFile(f).catch(() => {});
+  }
 }

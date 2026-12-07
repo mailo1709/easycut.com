@@ -2282,6 +2282,8 @@ try {
     const hevcOk = !(await page.locator('[data-testid=codec-hevc]').isDisabled());
     console.log('   HEVC auf diesem Gerät:', hevcOk ? 'ja' : 'nein (Knopf korrekt gesperrt)');
     await page.click('[data-testid=codec-h264]');
+    await page.click('[data-testid=brmode-constant]');
+    const estBytes = +(await page.locator('[data-testid=export-estimate]').getAttribute('data-bytes'));
     const t0 = Date.now();
     await page.click('[data-testid=export-start]');
     await page.waitForSelector('[data-testid=export-done]', { timeout: 1500000 });
@@ -2299,6 +2301,13 @@ try {
     const wantH = fast ? 1280 : 1920, wantR = fast ? '60/1' : '30/1';
     vs?.codec_name === 'h264' && vs.height === wantH && vs.r_frame_rate === wantR ? ok(`Video h264 ${vs.width}x${vs.height} ${vs.r_frame_rate}`) : fail('Video-Stream ' + JSON.stringify(vs && { c: vs.codec_name, w: vs.width, h: vs.height, r: vs.r_frame_rate }));
     as?.codec_name === 'aac' ? ok(`Audio aac ${as.sample_rate} Hz`) : fail('Audio-Stream ' + as?.codec_name);
+    // F5: geschätzte Größe vs. echte Größe, Bitraten-Modus im Ergebnis ehrlich benannt
+    {
+      const sizeTxt = await page.locator('[data-testid=export-size]').innerText();
+      const real = Buffer.from(b64, 'base64').length, ratio = real / estBytes;
+      ratio > 0.25 && ratio < 1.6 ? ok(`Größenschätzung ${(estBytes / 1e6).toFixed(1)} MB, echt ${(real / 1e6).toFixed(1)} MB (×${ratio.toFixed(2)})`) : fail(`Größenschätzung ${estBytes} vs ${real}`);
+      /CBR|konstant nicht unterstützt/.test(sizeTxt) ? ok('Konstante Bitrate gewählt: ' + (sizeTxt.match(/\(([^)]*(CBR|konstant)[^)]*)\)/)?.[1] ?? sizeTxt)) : fail('Bitraten-Modus fehlt im Ergebnis: ' + sizeTxt);
+    }
     // Lautheit im fertigen Video (ffmpeg ebur128) – muss zur Angleichung im Mischpult passen
     const pdx = await saved();
     if (pdx.loudness) {
@@ -2331,6 +2340,57 @@ try {
     ffv && ffv.width === ffv.height && pdAfter.width !== pdAfter.height ? ok(`Format-Fabrik: 1:1-Kopie ${ffv.width}×${ffv.height} exportiert (${ffTxt.replace(/\s+/g, ' ').slice(0, 80)}), Projekt bleibt ${pdAfter.width}×${pdAfter.height}`) : fail('Format-Fabrik Export ' + JSON.stringify(ffv && { w: ffv.width, h: ffv.height }));
     await page.click('.fixed.inset-0 button[aria-label=Schließen]');
     await page.waitForFunction(() => !document.querySelector('[data-testid=planner]'));
+    // F5: ProRes (MOV) für einen kurzen Bereich (In 0 s / Out 1 s), geprüft mit ffprobe
+    {
+      await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+      await page.keyboard.press('Home');
+      await page.click('[data-testid=set-in]');
+      for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('o');
+      await page.click('[data-testid=export]');
+      await page.waitForSelector('[data-testid=export-start]:not([disabled])');
+      await page.click('[data-testid=export-advanced]');
+      await page.click('[data-testid=res-720]'); await page.click('[data-testid=fps-24]');
+      await page.click('[data-testid=codec-prores]'); await page.click('[data-testid=prores-0]');
+      if (!(await page.locator('[data-testid=export-range]').isChecked())) await page.click('[data-testid=export-range]');
+      const pt0 = Date.now();
+      await page.click('[data-testid=export-start]');
+      await page.waitForSelector('[data-testid=export-done]', { timeout: 900000 });
+      const prB64 = await page.evaluate(async () => { const u = document.querySelector('[data-testid=export-done]').dataset.url; const b = await (await fetch(u)).blob(); const r = new FileReader(); return new Promise((res) => { r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(b); }); });
+      writeFileSync(out + `${DEVICE}-prores.mov`, Buffer.from(prB64, 'base64'));
+      const pp = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-show_format', '-of', 'json', out + `${DEVICE}-prores.mov`]).toString());
+      const pv = pp.streams.find((x) => x.codec_type === 'video'), pa = pp.streams.find((x) => x.codec_type === 'audio');
+      pv?.codec_name === 'prores' && pv.height === 1280 && Math.abs(+pv.nb_read_frames - 24) <= 1 && pa?.codec_name === 'pcm_s16le'
+        ? ok(`ProRes-Export: ${pv.profile} ${pv.width}×${pv.height}, ${pv.nb_read_frames} Bilder, Ton ${pa.codec_name}, ${(Buffer.from(prB64, 'base64').length / 1e6).toFixed(1)} MB in ${((Date.now() - pt0) / 1000).toFixed(0)} s`)
+        : fail('ProRes ' + JSON.stringify({ v: pv && { c: pv.codec_name, p: pv.profile, w: pv.width, h: pv.height, n: pv.nb_read_frames }, a: pa?.codec_name, f: pp.format?.format_name }));
+      await page.click('.fixed.inset-0 button[aria-label=Schließen]');
+      // Warteschlange: offenes Projekt in 720p/24 fps H.264
+      await page.click('[data-testid=export]');
+      await page.waitForSelector('[data-testid=export-start]:not([disabled])');
+      await page.click('[data-testid=export-advanced]');
+      await page.click('[data-testid=res-720]'); await page.click('[data-testid=fps-24]'); await page.click('[data-testid=codec-h264]');
+      await page.click('[data-testid=export-queue] summary');
+      const boxes = page.locator('[data-testid=export-queue] input[type=checkbox]');
+      const nBox = await boxes.count();
+      // das offene Projekt („(offen)“) auswählen
+      const openRow = page.locator('[data-testid=export-queue] label', { hasText: '(offen)' });
+      await openRow.locator('input').check();
+      await page.click('[data-testid=eq-run]');
+      await page.waitForSelector('[data-testid=eq-progress]', { timeout: 10000 });
+      await page.waitForSelector('[data-testid=eq-result]', { timeout: 1500000 });
+      await page.waitForSelector('[data-testid=eq-run]', { timeout: 60000 });
+      const eqTxt = await page.locator('[data-testid=eq-result]').first().innerText();
+      const eqB64 = await page.evaluate(async () => { const u = document.querySelector('[data-testid=eq-result]').dataset.url; if (!u) return ''; const b = await (await fetch(u)).blob(); const r = new FileReader(); return new Promise((res) => { r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(b); }); });
+      let eqv = null;
+      if (eqB64) { writeFileSync(out + `${DEVICE}-queue.mp4`, Buffer.from(eqB64, 'base64')); eqv = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', out + `${DEVICE}-queue.mp4`]).toString()).streams.find((x) => x.codec_type === 'video'); }
+      eqv?.codec_name === 'h264' && eqv.height === 1280 && eqv.r_frame_rate === '24/1' ? ok(`Warteschlange (${nBox} Projekte zur Auswahl): ${eqTxt.replace(/\s+/g, ' ').slice(0, 70)} → h264 ${eqv.width}×${eqv.height} 24 fps`) : fail('Warteschlange ' + eqTxt + ' ' + JSON.stringify(eqv && { c: eqv.codec_name, h: eqv.height, r: eqv.r_frame_rate }));
+      // Protokoll: alle Exporte dieses Laufs
+      await page.click('[data-testid=export-log] summary');
+      const logN = await page.locator('[data-testid=export-log-entry]').count();
+      const logTxt = await page.locator('[data-testid=export-log]').innerText();
+      logN >= 4 && /PRORES/.test(logTxt) && /warteschlange/.test(logTxt) && /geschätzt/.test(logTxt) ? ok(`Protokoll: ${logN} Exporte (einzeln, Format-Fabrik, ProRes, Warteschlange) mit Größe und Schätzung`) : fail(`Protokoll ${logN}: ${logTxt.slice(0, 300)}`);
+      await page.click('.fixed.inset-0 button[aria-label=Schließen]');
+    }
   }
 
   step('Projektverwaltung');
