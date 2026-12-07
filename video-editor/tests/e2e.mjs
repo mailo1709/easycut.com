@@ -2658,8 +2658,11 @@ try {
       /opt-on/.test(kindPost) && /Kabinen-Tour/.test(firstPost) && (await page.locator('[data-testid=stat-post]').count()) === 6 ? ok('Instagram-Beiträge importiert, Top-Beitrag oben') : fail('Beiträge ' + firstPost);
       // Diagramm: drei Linien, Tooltip beim Berühren, Tabellenansicht
       const lines = await page.locator('[data-testid^=stat-line-]').count();
-      const cb = await page.locator('[data-testid=stat-chart] svg').boundingBox();
+      const svgL = page.locator('[data-testid=stat-chart] svg');
+      await svgL.scrollIntoViewIfNeeded();
+      const cb = await svgL.boundingBox();
       await page.mouse.move(cb.x + cb.width * 0.6, cb.y + cb.height / 2);
+      if (!(await page.locator('[data-testid=stat-tooltip]').count())) await svgL.tap({ position: { x: cb.width * 0.6, y: cb.height / 2 } }).catch(() => {}); // Touch (Handy)
       const tip = await page.locator('[data-testid=stat-tooltip]').innerText().catch(() => '');
       lines === 2 && /TikTok/.test(tip) && /YouTube/.test(tip) ? ok(`Diagramm: ${lines} Linien (Beiträge haben keine Tageswerte), Tooltip: ${tip.replace(/\s+/g, ' ')}`) : fail('Diagramm ' + JSON.stringify({ lines, tip }));
       await page.click('[data-testid=stat-table-toggle]');
