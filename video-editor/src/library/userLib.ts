@@ -106,3 +106,11 @@ export async function projectFromTemplate(seq: Sequence, name: string) {
   useProject.getState().open(p);
   toast(`Projekt aus Vorlage „${name}“ erstellt`, 'ok');
 }
+
+// ── Text-Vorlagen (Stil + Beispieltext) ──
+export async function saveTextStyle(name: string, style: Partial<import('../types').TextStyle>) {
+  const { words: _w, ...rest } = style as any;
+  const r = await save('textstyle', name, rest);
+  toast(`Text-Vorlage „${r.name}“ gespeichert`, 'ok');
+  return r;
+}

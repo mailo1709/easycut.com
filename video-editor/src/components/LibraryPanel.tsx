@@ -1,4 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { db } from '../db/db';
+import { useLive } from '../hooks/useLive';
+import { parseTextFile, textToFile } from '../engine/textTemplates';
+import { saveTextStyle } from '../library/userLib';
+import { shareOrDownload } from '../ui/share';
+import type { TextStyle } from '../types';
 import type { AssetCategory } from '../types';
 import { addText, setTransition } from '../store/actions';
 import { useUI, toast } from '../store/uiStore';
@@ -49,17 +55,60 @@ export default function LibraryPanel({ tabs = TABS.map((t) => t.id) }: { tabs?: 
   );
 }
 
-export function TextTab() {
+function PresetCard({ label, style, sub, testid }: { label: string; style: Partial<TextStyle> & { kind: 'title' | 'subtitle' }; sub: string; testid: string }) {
   return (
-    <div className="p-2 grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto h-full content-start">
-      {TEXT_PRESETS.map((p) => (
-        <button key={p.label} className="panel p-3 text-left hover:border-accent" onClick={() => addText(p.style)} data-testid="add-text">
-          <div style={{ fontFamily: `"${p.style.font ?? (p.style.kind === 'title' ? 'Anton' : 'Montserrat')}"`, color: p.style.color ?? '#fff', fontSize: 18, textTransform: (p.style.uppercase ?? p.style.kind === 'title') ? 'uppercase' : 'none' }}>
-            {p.label}
-          </div>
-          <div className="text-[10px] text-slate-500 mt-1">{p.style.kind === 'title' ? 'Titel' : 'Untertitel'}</div>
-        </button>
-      ))}
+    <button className="panel p-3 text-left hover:border-accent" onClick={() => addText(style)} data-testid={testid}>
+      <div style={{ fontFamily: `"${style.font ?? (style.kind === 'title' ? 'Anton' : 'Montserrat')}"`, color: style.gradient?.on ? style.gradient.from : style.color ?? '#fff', fontSize: 18, textTransform: (style.uppercase ?? style.kind === 'title') ? 'uppercase' : 'none', letterSpacing: style.letterSpacing ? Math.min(4, style.letterSpacing / 3) : undefined }}>
+        {label}
+      </div>
+      <div className="text-[10px] text-slate-500 mt-1">{sub}</div>
+    </button>
+  );
+}
+
+const kindLabel = (k: string) => (k === 'title' ? 'Titel' : 'Untertitel');
+
+export function TextTab() {
+  const mine = useLive(() => db.userItems.where('kind').equals('textstyle').toArray(), [], []);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const basic = TEXT_PRESETS.filter((p) => !p.group);
+  const grafik = TEXT_PRESETS.filter((p) => p.group === 'grafik');
+  return (
+    <div className="p-2 flex flex-col gap-3 overflow-y-auto h-full">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 content-start">
+        {basic.map((p) => <PresetCard key={p.label} label={p.label} style={p.style} sub={kindLabel(p.style.kind)} testid="add-text" />)}
+      </div>
+      <div className="label">Bauchbinden, Callouts & Pfeile</div>
+      <p className="text-[11px] text-slate-500 -mt-2">Alles bleibt bearbeitbar: Text, Farben, Grafik und Animation im Text-Bereich ändern.</p>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 content-start" data-testid="text-grafik">
+        {grafik.map((p) => <PresetCard key={p.label} label={p.label} style={p.style} sub="Grafik-Vorlage" testid="add-text-grafik" />)}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <div className="label">⭐ Meine Textvorlagen</div>
+        <button className="opt !min-h-[34px] !text-xs" onClick={() => fileRef.current?.click()} data-testid="text-import">⤒ Vorlage importieren</button>
+        <input ref={fileRef} type="file" accept=".json,application/json" hidden data-testid="text-import-input" onChange={async (e) => {
+          const files = Array.from(e.target.files ?? []); e.target.value = '';
+          for (const f of files) {
+            try { const r = parseTextFile(await f.text()); await saveTextStyle(r.name, r.style); }
+            catch (err) { toast(`${f.name}: ${(err as Error).message}`, 'error'); }
+          }
+        }} />
+      </div>
+      {mine.length === 0 ? (
+        <p className="text-xs text-slate-500" data-testid="text-mine-empty">Noch keine eigenen Vorlagen. Im Text-Bereich unter „✨ Feinschliff“ auf „⭐ Als Vorlage“ tippen oder eine .easycut-text.json-Datei importieren.</p>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 content-start">
+          {mine.map((m) => (
+            <div key={m.id} className="flex flex-col gap-1">
+              <PresetCard label={m.name} style={{ kind: 'title', ...m.data }} sub={kindLabel(m.data?.kind ?? 'title')} testid="text-mine" />
+              <div className="flex gap-1">
+                <button className="opt flex-1 !min-h-[30px] !text-[11px]" data-testid="text-mine-export" onClick={() => shareOrDownload(new File([textToFile(m.name, m.data)], `${m.name.replace(/[^\wäöüÄÖÜß -]/g, '').trim() || 'Text'}.easycut-text.json`, { type: 'application/json' }))}>⤓ Datei</button>
+                <button className="opt !min-h-[30px] !text-[11px]" data-testid="text-mine-del" title="Löschen" onClick={() => db.userItems.delete(m.id)}>🗑</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

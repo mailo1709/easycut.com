@@ -530,7 +530,7 @@ export class Renderer {
     const s = c.text;
     if (!s) return;
     const gl = this.gl;
-    const anim = textAnimState(s.animIn, s.animOut, s.animDuration, r.local, c.duration, s.loop, s.loopSpeed ?? 1);
+    const anim = textAnimState(s.animIn, s.animOut, s.animDuration, r.local, c.duration, s.loop, s.loopSpeed ?? 1, { strength: s.animStrength, outDur: s.animOutDuration });
     const chars = Math.round(anim.chars * 200) / 200;
     const words = Math.round(anim.words * 200) / 200;
     const active = activeWord(s, r.local);

@@ -1434,6 +1434,89 @@ try {
     await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=anim-mine]')].some((e) => e.textContent.includes('Mein Abgang')));
     ok('Eigene Animation aus dem Baukasten gespeichert');
     await closePanel(); await back();
+    // T1: Text- und Motion-Studio – Bauchbinde aus der Vorlage, Feinschliff, Animationsparameter, Vorlage ex-/importieren
+    {
+      const t1Err = pageErrors.length;
+      pd = await saved();
+      const before = new Set(pd.clips.map((c) => c.id));
+      await openPanel('text');
+      await page.waitForSelector('[data-testid=text-grafik]');
+      (await page.locator('[data-testid=add-text-grafik]').count()) >= 6 ? ok('Bauchbinden, Callouts & Pfeile als Vorlagen') : fail('Grafik-Vorlagen fehlen');
+      await page.locator('[data-testid=add-text-grafik]').first().click();
+      await closePanel();
+      pd = await saved();
+      let tc = pd.clips.find((c) => !before.has(c.id) && c.text);
+      tc?.text.deco === 'bar' && tc.text.content.includes('\n') ? ok('Bauchbinde (zweizeilig, Balken) eingefügt') : fail('Bauchbinde ' + JSON.stringify(tc?.text));
+      const tSel = page.locator(`[data-clip="${tc.id}"]`);
+      const goto = async (tt) => { await page.keyboard.press('Home'); for (let i = 0; i < Math.round(tt * 30); i++) await page.keyboard.press('ArrowRight'); await sleep(500); };
+      const px = async () => { const b64 = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64'); return page.evaluate(async (b) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = 90; t.height = 160; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 90, 160); return Array.from(g.getImageData(0, 0, 90, 160).data); }, b64); };
+      const dif = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length; };
+      await page.evaluate(() => document.activeElement?.blur?.());
+      await goto(tc.start + tc.duration / 2);
+      const p0 = await px();
+      await selectClip(tSel);
+      await tool('clip-text');
+      await page.waitForSelector('[data-testid=text-fine]');
+      await page.locator('[data-testid=text-ls]').fill('30');
+      await page.locator('[data-testid=text-lh]').fill('1.8');
+      await page.click('[data-testid=text-grad]');
+      await page.locator('[data-testid=text-glow]').fill('60');
+      await page.click('[data-testid=text-deco-callout]');
+      pd = await saved(); tc = pd.clips.find((c) => c.id === tc.id);
+      const tx = tc.text;
+      tx.letterSpacing === 30 && tx.lineHeight === 1.8 && tx.gradient?.on && tx.glow?.size === 60 && tx.deco === 'callout' ? ok('Feinschliff: Laufweite 30, Zeilenabstand 1,8, Verlauf, Leuchten, Sprechblase') : fail('Feinschliff ' + JSON.stringify(tx));
+      await page.click('[data-testid=text-deco-arrow]');
+      await page.click('[data-testid=text-arrow-up]');
+      await closePanel();
+      await page.evaluate(() => document.activeElement?.blur?.());
+      await sleep(400);
+      const p1 = await px();
+      const dT = dif(p0, p1);
+      pd = await saved(); tc = pd.clips.find((c) => c.id === tc.id);
+      tc.text.deco === 'arrow' && tc.text.arrowDir === 'up' && dT > 0.3 ? ok(`Pfeil nach oben, Vorschau zeigt die Änderungen (Δ ${dT.toFixed(2)})`) : fail('Pfeil/Vorschau ' + JSON.stringify({ d: tc.text.deco, a: tc.text.arrowDir, dT }));
+      // Animationsparameter
+      await tool('clip-anim');
+      await page.locator('[data-testid=anim-strength]').fill('2');
+      await page.locator('[data-testid=anim-out-dur]').fill('1.2');
+      await closePanel();
+      pd = await saved(); tc = pd.clips.find((c) => c.id === tc.id);
+      tc.text.animStrength === 2 && tc.text.animOutDuration === 1.2 ? ok('Animation: Stärke 200 %, Ausblenden 1,2 s') : fail('Anim-Parameter ' + JSON.stringify({ s: tc.text.animStrength, o: tc.text.animOutDuration }));
+      // Wirkung: Einblenden mit doppelter Stärke sieht anders aus
+      await goto(tc.start + 0.15);
+      const pS2 = await px();
+      await tool('clip-anim'); await page.locator('[data-testid=anim-strength]').fill('0.2'); await closePanel();
+      await page.evaluate(() => document.activeElement?.blur?.()); await sleep(400);
+      const pS0 = await px();
+      const dS = dif(pS2, pS0);
+      dS > 0.2 ? ok(`Animationsstärke wirkt in der Vorschau (Δ ${dS.toFixed(2)})`) : fail('Stärke ohne Wirkung ' + dS);
+      // Als Vorlage speichern, als Datei exportieren, wieder importieren
+      await tool('clip-text');
+      await page.fill('[data-testid=text-tpl-name]', 'T1 Pfeil');
+      await page.click('[data-testid=text-tpl-save]');
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('[data-testid=text-tpl-export]')]);
+      const tf = JSON.parse(readFileSync(await dl.path(), 'utf8'));
+      tf.kind === 'easycut-text' && tf.style.deco === 'arrow' && tf.style.letterSpacing === 30 && !tf.style.words ? ok(`Text-Vorlage als Datei exportiert (${dl.suggestedFilename()})`) : fail('Text-Export ' + JSON.stringify(tf).slice(0, 200));
+      await closePanel(); if (await page.locator('[data-testid=tool-back]').isVisible()) await page.locator('[data-testid=tool-back]').click();
+      await openPanel('text');
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=text-mine]')].some((e) => e.textContent.includes('T1 Pfeil')));
+      tf.name = 'Importiert Blau'; tf.style.color = '#3b82f6'; tf.style.evil = '<script>';
+      await page.setInputFiles('[data-testid=text-import-input]', { name: 'x.easycut-text.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tf)) });
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=text-mine]')].some((e) => e.textContent.includes('Importiert Blau')));
+      pd = await saved(); const before2 = new Set(pd.clips.map((c) => c.id));
+      await page.locator('[data-testid=text-mine]', { hasText: 'Importiert Blau' }).click();
+      await closePanel();
+      pd = await saved();
+      const ic = pd.clips.find((c) => !before2.has(c.id) && c.text);
+      ic?.text.color === '#3b82f6' && ic.text.deco === 'arrow' && ic.text.gradient?.on && !('evil' in ic.text) ? ok('Text-Vorlage importiert und eingefügt (unbekannte Felder verworfen)') : fail('Import ' + JSON.stringify(ic?.text));
+      // Importiert-Vorlage löschen
+      await openPanel('text');
+      const nm = await page.locator('[data-testid=text-mine]').count();
+      await page.locator('[data-testid=text-mine-del]').last().click();
+      await page.waitForFunction((n) => document.querySelectorAll('[data-testid=text-mine]').length === n - 1, nm);
+      ok('Eigene Text-Vorlage gelöscht');
+      await closePanel(); if (await page.locator('[data-testid=tool-back]').isVisible()) await page.locator('[data-testid=tool-back]').click();
+      pageErrors.length === t1Err ? ok('Text-Studio ohne Fehler') : fail('Fehler: ' + pageErrors.slice(t1Err).join(' | '));
+    }
     // 6) Preset: Look eines Videos speichern und auf ein anderes übertragen
     const vids = pd.clips.filter((c) => c.track === 'video' && c.filter && c.filter !== 'none').sort((a, b) => a.start - b.start);
     const srcV = vids[0];

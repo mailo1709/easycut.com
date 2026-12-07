@@ -178,6 +178,16 @@ Jeder Schritt ist eine eigene Etappe: Build, Unit-Tests, Browser-Test auf Handy 
     - Die Größenschätzung ist eine Obergrenze. Ruhige Videos werden deutlich kleiner (im Test 16 statt geschätzt 50 MB), weil die Browser-Encoder auch bei „konstant“ nicht künstlich auffüllen.
     - Die Warteschlange läuft nur, solange die App offen und im Vordergrund ist.
     - Das Protokoll liegt nur in diesem Browser auf diesem Gerät.
+- **T1 (Text- und Motion-Studio) erledigt.**
+  - **Feinschliff** im Text-Bereich: Laufweite (−10 bis +60), Zeilenabstand (0,7× bis 2,5×), Farbverlauf (zwei Farben, Richtung), Leuchten (Farbe, Stärke).
+  - **Grafik-Elemente** direkt am Text: Balken (Bauchbinde), Unterstrich, Sprechblase, Pfeil (4 Richtungen), jeweils mit eigener Farbe. Die Grafik wächst mit dem Text mit.
+  - **7 neue Vorlagen** unter „Bauchbinden, Callouts & Pfeile“: alles bleibt bearbeitbar (Text, Farben, Grafik, Animation).
+  - **Animationsparameter:** Stärke der Bewegung (20 % bis 300 %: Weg, Drehung, Zoom) und eine eigene Dauer fürs Ausblenden.
+  - **Eigene Textvorlagen:** „⭐ Als Vorlage“ speichert den Stil. „⤓ Datei“ exportiert ihn als `.easycut-text.json`, die sich auf einem anderen Gerät importieren lässt. Beim Import werden unbekannte Felder und ungültige Werte verworfen.
+  - Ehrliche Grenzen:
+    - Die Laufweite gilt Buchstabe für Buchstabe. Bei Schriften mit verbundenen Buchstaben (z. B. Pacifico) entstehen dann Lücken.
+    - Die Grafik-Elemente sind fest gezeichnete Formen und keine frei verformbaren Vektorgrafiken. Pfeile und Sprechblasen lassen sich nicht einzeln, sondern nur mit dem Text verschieben.
+    - Eine Vorlagen-Datei enthält nur den Stil. Schriften aus „Eigene Schrift“ müssen auf dem anderen Gerät ebenfalls importiert sein.
 
 ---
 
