@@ -20,8 +20,15 @@ export async function missingMedia(d: ProjectData): Promise<MissingMedia[]> {
 
 export const PROJECT_STATUS = [
   { id: 'idee', label: 'Idee', color: '#94a3b8' },
-  { id: 'arbeit', label: 'In Arbeit', color: '#f59e0b' },
-  { id: 'fertig', label: 'Fertig', color: '#34d399' },
-  { id: 'gepostet', label: 'Gepostet', color: '#22d3ee' },
+  { id: 'skript', label: 'Skript', color: '#a78bfa' },
+  { id: 'aufnahme', label: 'Aufnahme', color: '#f472b6' },
+  { id: 'schnitt', label: 'Schnitt', color: '#f59e0b' },
+  { id: 'kontrolle', label: 'Kontrolle', color: '#34d399' },
+  { id: 'geplant', label: 'Geplant', color: '#60a5fa' },
+  { id: 'gepostet', label: 'Veröffentlicht', color: '#22d3ee' },
+  { id: 'analyse', label: 'Analyse', color: '#e2e8f0' },
 ] as const;
+/** Ältere Stände (vor C1): „In Arbeit“ → Schnitt, „Fertig“ → Kontrolle */
+const LEGACY: Record<string, string> = { arbeit: 'schnitt', fertig: 'kontrolle' };
+export const statusOf = (s?: string) => PROJECT_STATUS.find((x) => x.id === (s && LEGACY[s] ? LEGACY[s] : s));
 export type ProjectStatus = (typeof PROJECT_STATUS)[number]['id'];

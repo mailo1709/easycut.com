@@ -8,12 +8,12 @@ import type { Asset } from '../types';
 const OWN = new Set(['user', 'voice']);
 
 export async function createBackup(includeOwnMedia: boolean, onProgress?: (s: string) => void): Promise<Blob> {
-  const [projects, assets, packs] = await Promise.all([db.projects.toArray(), db.assets.toArray(), db.packs.toArray()]);
+  const [projects, assets, packs, work] = await Promise.all([db.projects.toArray(), db.assets.toArray(), db.packs.toArray(), db.work.toArray()]);
   const own = assets.filter((a) => OWN.has(a.category));
   const ownPeaks = await db.peaks.bulkGet(own.map((a) => a.id));
   const json = {
     format: 'seacut-backup', version: 1, createdAt: new Date().toISOString(),
-    projects, assets, packs,
+    projects, assets, packs, work,
     peaks: ownPeaks.filter(Boolean),
     note: 'Mediendateien aus Paketen/Downloads sind nicht enthalten – bei Bedarf ZIP-Pakete erneut importieren.',
   };
@@ -75,6 +75,11 @@ export async function restoreBackup(file: File, onProgress?: (s: string) => void
   const assets: Asset[] = (j.assets || []).map((a: Asset) => ({ ...a, peaks: peaks.get(a.id) }));
   await saveAssets(assets);
   if (j.packs?.length) await db.packs.bulkPut(j.packs);
+  // Workspace (Ideen, Aufgaben, Einnahmen, Kooperationen): fehlende ergänzen, vorhandene nicht überschreiben
+  if (Array.isArray(j.work) && j.work.length) {
+    const have = new Set(await db.work.toCollection().primaryKeys());
+    await db.work.bulkPut(j.work.filter((w: any) => w && typeof w.id === 'string' && ['idea', 'task', 'money', 'coop'].includes(w.kind) && !have.has(w.id)));
+  }
   // Projekte nur ergänzen/aktualisieren, wenn die Sicherung neuer ist
   let projects = 0;
   for (const p of j.projects || []) {

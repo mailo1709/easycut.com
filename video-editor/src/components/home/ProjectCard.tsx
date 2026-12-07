@@ -7,7 +7,7 @@ import { toast } from '../../store/uiStore';
 import Modal from '../Modal';
 import type { Project, ProjectVersion } from '../../types';
 import { shareOrDownload } from '../../ui/share';
-import { missingMedia, PROJECT_STATUS } from '../../library/projectCheck';
+import { missingMedia, PROJECT_STATUS, statusOf } from '../../library/projectCheck';
 
 function Versions({ p, onClose }: { p: Project; onClose: () => void }) {
   const [list, setList] = useState<ProjectVersion[] | null>(null);
@@ -37,7 +37,7 @@ export default function ProjectCard({ p, small }: { p: Project; small?: boolean 
   const [menu, setMenu] = useState(false);
   const [versions, setVersions] = useState(false);
   const ratio = `${p.data.width}/${p.data.height}`;
-  const st = PROJECT_STATUS.find((x) => x.id === p.status);
+  const st = statusOf(p.status);
   const act = (fn: () => any) => async () => { setMenu(false); try { await fn(); } catch (e: any) { toast(String(e?.message || e), 'error'); } };
   return (
     <div className={`panel overflow-hidden flex flex-col relative ${small ? 'w-28 shrink-0' : ''}`} data-testid="project-card">
@@ -60,7 +60,7 @@ export default function ProjectCard({ p, small }: { p: Project; small?: boolean 
             <button className="opt !justify-start" onClick={act(() => open(p))}>▶ Öffnen</button>
             <div className="flex flex-wrap gap-1.5 items-center pb-1" data-testid="pa-status">
               <span className="text-xs text-slate-400 mr-1">Status:</span>
-              {PROJECT_STATUS.map((x) => <button key={x.id} className={p.status === x.id ? 'opt-on !min-h-[34px] !text-xs' : 'opt !min-h-[34px] !text-xs'} data-testid={`pa-status-${x.id}`} onClick={act(() => db.projects.update(p.id, { status: p.status === x.id ? undefined : x.id }))}>{x.label}</button>)}
+              {PROJECT_STATUS.map((x) => <button key={x.id} className={st?.id === x.id ? 'opt-on !min-h-[34px] !text-xs' : 'opt !min-h-[34px] !text-xs'} data-testid={`pa-status-${x.id}`} onClick={act(() => db.projects.update(p.id, { status: st?.id === x.id ? undefined : x.id }))}>{x.label}</button>)}
             </div>
             <button className="opt !justify-start" data-testid="pa-check" onClick={act(async () => {
               const m = await missingMedia(p.data);

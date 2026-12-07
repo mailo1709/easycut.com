@@ -1,3 +1,4 @@
+import { deadlines } from '../../workspace/workspaceCore';
 // Startseite: alle Bereiche, Projektverwaltung, Absturz-Wiederherstellung
 import { useMemo, useRef, useState } from 'react';
 import { Icon } from '../../ui/icons';
@@ -24,7 +25,7 @@ type Sheet = null | 'new' | 'templates' | 'library' | 'sounds' | 'effects' | 'fo
 
 export default function Home() {
   const projects = useLive(() => db.projects.orderBy('updatedAt').reverse().toArray(), [], []);
-  const counts = useLive(async () => ({ assets: await db.assets.count(), planned: await db.posts.where('status').equals('planned').count() }), [], { assets: 0, planned: 0 });
+  const counts = useLive(async () => ({ assets: await db.assets.count(), planned: await db.posts.where('status').equals('planned').count(), due: deadlines(await db.work.toArray()).filter((d) => d.days <= 3).length }), [], { assets: 0, planned: 0, due: 0 });
   const [sheet, setSheet] = useState<Sheet>(null);
   const [tab, setTab] = useState<'active' | 'archive'>('active');
   const [q, setQ] = useState('');
@@ -42,7 +43,7 @@ export default function Home() {
     return l;
   }, [projects, tab, q, sort]);
 
-  const tiles: { id: Sheet | 'downloads' | 'import' | 'planner' | 'camera'; icon: string; label: string; sub?: string; testid?: string }[] = [
+  const tiles: { id: Sheet | 'downloads' | 'import' | 'planner' | 'camera' | 'workspace'; icon: string; label: string; sub?: string; testid?: string }[] = [
     { id: 'templates', icon: '📝', label: 'Vorlagen', testid: 'from-template' },
     { id: 'library', icon: '🗂', label: 'Data Center', sub: counts.assets.toLocaleString('de-DE'), testid: 'manage-library' },
     { id: 'sounds', icon: '🎵', label: 'Sounds & Musik', testid: 'home-sounds' },
@@ -50,6 +51,7 @@ export default function Home() {
     { id: 'fonts', icon: 'T', label: 'Text & Schriften', testid: 'home-fonts' },
     { id: 'ai', icon: '✨', label: 'KI-Werkzeuge', testid: 'home-ai' },
     { id: 'camera', icon: '📷', label: 'iPhone-Kamera', testid: 'home-camera' },
+    { id: 'workspace', icon: '🗂️', label: 'Workspace', sub: counts.due ? `${counts.due} Fristen` : undefined, testid: 'home-workspace' },
     { id: 'planner', icon: '📅', label: 'Posting-Planer', sub: counts.planned ? `${counts.planned} geplant` : undefined, testid: 'home-planner' },
     { id: 'downloads', icon: '⬇️', label: 'Download-Center', testid: 'open-downloads-home' },
     { id: 'import', icon: '📥', label: 'Projekt importieren', testid: 'home-import' },
@@ -77,10 +79,10 @@ export default function Home() {
 
         <button className="btn-primary !py-4 !text-lg rounded-2xl" onClick={() => setSheet('new')} data-testid="new-project">＋ Neues Projekt</button>
 
-        <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
+        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
           {tiles.map((t) => (
             <button key={t.label} className="panel p-2 py-3 flex flex-col items-center gap-1 hover:bg-ink-700 active:scale-95 transition" data-testid={t.testid}
-              onClick={() => t.id === 'camera' ? useUI.getState().setModal('camera') : t.id === 'planner' ? usePlanner.getState().show() : t.id === 'downloads' ? useUI.getState().setModal('downloads') : t.id === 'import' ? importRef.current?.click() : setSheet(t.id)}>
+              onClick={() => t.id === 'camera' ? useUI.getState().setModal('camera') : t.id === 'workspace' ? useUI.getState().setModal('workspace') : t.id === 'planner' ? usePlanner.getState().show() : t.id === 'downloads' ? useUI.getState().setModal('downloads') : t.id === 'import' ? importRef.current?.click() : setSheet(t.id)}>
               <span className="h-7 grid place-items-center text-slate-200"><Icon id={'home-' + t.id} size={26} fallback={t.icon} /></span>
               <span className="text-[11px] text-center leading-tight">{t.label}</span>
               {t.sub && <span className="text-[10px] text-slate-500">{t.sub}</span>}

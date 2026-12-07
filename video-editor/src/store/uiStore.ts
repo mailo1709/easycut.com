@@ -9,7 +9,7 @@ export type PanelId =
 interface Toast { id: number; text: string; kind: 'info' | 'error' | 'ok' }
 interface UI {
   toasts: Toast[];
-  modal: null | 'export' | 'record' | 'library-manage' | 'downloads' | 'settings' | 'subtitles' | 'keys' | 'search' | 'draw' | 'multicam' | 'ki' | 'prompter' | 'story' | 'camera';
+  modal: null | 'export' | 'record' | 'library-manage' | 'downloads' | 'settings' | 'subtitles' | 'keys' | 'search' | 'draw' | 'multicam' | 'ki' | 'prompter' | 'story' | 'camera' | 'workspace';
   /** Offenes Bottom-Sheet (Handy) bzw. Inhalt der Seitenleiste (Tablet) */
   panel: PanelId | null;
   libraryTab: string;

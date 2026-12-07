@@ -2489,10 +2489,10 @@ try {
   const menu = async () => { await page.locator('[data-testid=all-projects] [data-testid=project-menu]').first().click(); };
   await menu(); await page.click('[data-testid=pa-rename]');
   await page.waitForFunction(() => document.body.innerText.includes('Mein Test'));
-  await menu(); await page.click('[data-testid=pa-status-fertig]');
+  await menu(); await page.click('[data-testid=pa-status-kontrolle]');
   await page.waitForSelector('[data-testid=all-projects] [data-testid=project-status]', { timeout: 5000 }).catch(() => {});
   const stTxt = await page.locator('[data-testid=all-projects] [data-testid=project-status]').first().innerText().catch(() => '');
-  /Fertig/.test(stTxt) ? ok('Projekt-Status „Fertig“ gesetzt und angezeigt') : fail('Projekt-Status: ' + stTxt);
+  /Kontrolle/.test(stTxt) ? ok('Projekt-Status „Kontrolle“ gesetzt und angezeigt') : fail('Projekt-Status: ' + stTxt);
   let chkMsg = '';
   const onChk = (dlg) => { chkMsg = dlg.message(); dlg.dismiss(); };
   page.once('dialog', onChk);
@@ -2524,6 +2524,92 @@ try {
   await page.waitForFunction(() => !document.querySelector('[data-testid=all-projects]'));
   ok('Löschen');
   await page.screenshot({ path: out + `${DEVICE}-home.png` });
+
+  step('Creator-Workspace (C1)');
+  {
+    const wsErr = pageErrors.length;
+    const iso = (dd) => { const d = new Date(); d.setDate(d.getDate() + dd); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    await page.click('[data-testid=home-workspace]');
+    await page.waitForSelector('[data-testid=workspace]');
+    // Projekte nach Arbeitsschritt: ein Projekt auf „Schnitt“ schieben
+    const nPipe = await page.locator('[data-testid=ws-pipe-item]').count();
+    await page.locator('[data-testid=ws-pipe-kontrolle] [data-testid=ws-pipe-select]').first().selectOption('schnitt');
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=ws-pipe-schnitt] [data-testid=ws-pipe-item]').length === 1, null, { timeout: 5000 }).then(() => ok(`Projekt-Pipeline (8 Schritte, ${nPipe} Projekte): „Kontrolle“ → „Schnitt“`)).catch(() => fail('Pipeline'));
+    // Ideen
+    await page.click('[data-testid=ws-tab-ideen]');
+    await page.fill('[data-testid=ws-idea-title]', 'Kabinen-Tour Deck 9');
+    await page.fill('[data-testid=ws-idea-notes]', 'Hook: 3 Dinge, die keiner weiß');
+    await page.fill('[data-testid=ws-idea-tags]', 'kreuzfahrt, tour');
+    await page.click('[data-testid=ws-idea-add]');
+    await page.fill('[data-testid=ws-idea-title]', 'Buffet-Ranking');
+    await page.click('[data-testid=ws-idea-add]');
+    await page.fill('[data-testid=ws-idea-search]', 'keiner weiß');
+    const nIdea = await page.locator('[data-testid=ws-idea]').count();
+    await page.fill('[data-testid=ws-idea-search]', '');
+    await page.locator('[data-testid=ws-idea]', { hasText: 'Kabinen-Tour' }).locator('[data-testid=ws-idea-project]').click();
+    await page.waitForSelector('[data-testid=ws-idea] >> text=Projekt angelegt');
+    await page.click('[data-testid=ws-tab-pipeline]');
+    const inIdee = await page.locator('[data-testid=ws-pipe-idee]').innerText();
+    nIdea === 1 && /Kabinen-Tour/.test(inIdee) ? ok('Ideen: speichern, in Notizen suchen, als Projekt (Status „Idee“) anlegen') : fail('Ideen ' + JSON.stringify({ nIdea, inIdee }));
+    // Aufgaben
+    await page.click('[data-testid=ws-tab-aufgaben]');
+    await page.fill('[data-testid=ws-task-title]', 'Voice-over aufnehmen');
+    await page.fill('[data-testid=ws-task-due]', iso(1));
+    await page.locator('[data-testid=ws-task-project]').selectOption({ label: 'Kabinen-Tour Deck 9' });
+    await page.click('[data-testid=ws-task-add]');
+    await page.fill('[data-testid=ws-task-title]', 'Thumbnail bauen');
+    await page.click('[data-testid=ws-task-add]');
+    await page.locator('[data-testid=ws-task]', { hasText: 'Thumbnail' }).locator('[data-testid=ws-task-done]').click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=ws-task]').length === 1);
+    const tTxt = await page.locator('[data-testid=ws-task]').innerText();
+    /morgen/.test(tTxt) && /Kabinen-Tour/.test(tTxt) ? ok('Aufgaben: Frist „morgen“, Projekt verknüpft, Erledigtes ausgeblendet') : fail('Aufgaben ' + tTxt);
+    // Einnahmenbuch
+    await page.click('[data-testid=ws-tab-geld]');
+    await page.fill('[data-testid=ws-m-amount]', '250,50');
+    await page.fill('[data-testid=ws-m-partner]', 'Reiseblog Y');
+    await page.fill('[data-testid=ws-m-note]', 'Bildlizenz');
+    await page.click('[data-testid=ws-m-status-bestaetigt]');
+    await page.fill('[data-testid=ws-m-due]', iso(-2));
+    await page.click('[data-testid=ws-m-add]');
+    const cents = async (k) => +(await page.locator(`[data-testid=ws-sum-${k}]`).getAttribute('data-cents'));
+    await page.waitForFunction(() => document.querySelector('[data-testid=ws-sum-bestaetigt]')?.dataset.cents === '25050');
+    (await cents('ueberfaellig')) === 25050 ? ok('Einnahme 250,50 € „Bestätigt“ mit Zahlungsziel vor 2 Tagen → „Überfällig“') : fail('Überfällig ' + (await cents('ueberfaellig')));
+    const y = new Date().getFullYear();
+    const csv = `Buchungstag;Beguenstigter/Zahlungspflichtiger;Verwendungszweck;Betrag (EUR)\n01.02.${y};Reederei Nord;Reel Februar;1.200,00\n02.02.${y};Supermarkt;Einkauf;-45,10\nkaputt;X;Y;10\n05.02.${y};TikTok;Creator Rewards;38,17\n`;
+    await page.setInputFiles('[data-testid=ws-csv-input]', { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await page.waitForSelector('[data-testid=ws-csv-report]');
+    const rep1 = await page.locator('[data-testid=ws-csv-report]').innerText();
+    await page.setInputFiles('[data-testid=ws-csv-input]', { name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await page.waitForFunction(() => /doppelt/.test(document.querySelector('[data-testid=ws-csv-report]')?.innerText || ''));
+    const rep2 = await page.locator('[data-testid=ws-csv-report]').innerText();
+    /^2 importiert/.test(rep1) && /Zeile 3: Ausgabe/.test(rep1) && /Zeile 4: ungültiges Datum/.test(rep1) && /^0 importiert, 2 doppelt/.test(rep2) && (await cents('erhalten')) === 123817
+      ? ok('CSV-Import (Bank-Export): 2 Einnahmen übernommen, Ausgabe + kaputte Zeile gemeldet, zweiter Import erkennt Doppelte') : fail('CSV ' + JSON.stringify({ rep1, rep2, e: await cents('erhalten') }));
+    await page.locator('[data-testid=ws-money]', { hasText: 'Reiseblog' }).locator('[data-testid=ws-money-status]').selectOption('erhalten');
+    await page.waitForFunction(() => document.querySelector('[data-testid=ws-sum-erhalten]')?.dataset.cents === '148867');
+    (await cents('ueberfaellig')) === 0 ? ok('Auf „Erhalten“ gesetzt: Summen aktualisiert, nichts mehr überfällig') : fail('Status-Wechsel');
+    const [cdl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('[data-testid=ws-csv-export]')]);
+    const csvOut = readFileSync(await cdl.path(), 'utf8');
+    /Reederei Nord;Reel Februar;1200,00;Erhalten/.test(csvOut) && csvOut.trim().split('\n').length === 4 ? ok(`CSV-Export für Excel/Numbers (${cdl.suggestedFilename()})`) : fail('CSV-Export ' + csvOut.slice(0, 200));
+    // Kooperation → Honorar ins Einnahmenbuch → Fristen
+    await page.click('[data-testid=ws-tab-koop]');
+    await page.fill('[data-testid=ws-c-partner]', 'Sonnencreme Z');
+    await page.fill('[data-testid=ws-c-deliv]', '1 Reel + 2 Storys');
+    await page.fill('[data-testid=ws-c-fee]', '800');
+    await page.fill('[data-testid=ws-c-deadline]', iso(5));
+    await page.click('[data-testid=ws-c-add]');
+    await page.locator('[data-testid=ws-coop-status]').selectOption('zugesagt');
+    await page.click('[data-testid=ws-coop-pay]');
+    await page.waitForFunction(() => /von 800,00/.test(document.querySelector('[data-testid=ws-coop-paid]')?.innerText || ''));
+    ok('Kooperation (zugesagt, 800 €) mit Honorar als „Bestätigt“ im Einnahmenbuch');
+    await page.click('[data-testid=ws-tab-fristen]');
+    const dls = await page.locator('[data-testid=ws-deadline]').evaluateAll((els) => els.map((e) => [+e.dataset.days, e.innerText.replace(/\s+/g, ' ')]));
+    dls.length === 3 && dls[0][0] === 1 && /Voice-over/.test(dls[0][1]) && dls[1][0] === 5 && /Sonnencreme/.test(dls[1][1]) && dls[2][0] === 35 ? ok('Fristen: Aufgabe (morgen), Abgabe (in 5 Tagen), Zahlungsziel (in 35 Tagen) sortiert') : fail('Fristen ' + JSON.stringify(dls));
+    await page.screenshot({ path: out + `${DEVICE}-workspace.png` });
+    await page.click('[data-testid=ws-close]');
+    const tileTxt = await page.locator('[data-testid=home-workspace]').innerText();
+    /1 Fristen/.test(tileTxt) ? ok('Startseite zeigt anstehende Fristen am Workspace-Symbol') : fail('Kachel ' + tileTxt);
+    pageErrors.length === wsErr ? ok('Workspace ohne Fehler') : fail('Fehler: ' + pageErrors.slice(wsErr).join(' | '));
+  }
 
   await page.click('[data-testid=storage-persist]');
   await page.waitForSelector('[data-testid=storage-help]', { timeout: 5000 }).then(() => ok('Speicher-Hilfe: „Mehr Platz für Medien“ erklärt')).catch(() => fail('Speicher-Hilfe fehlt'));
