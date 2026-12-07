@@ -119,7 +119,7 @@ function Ideas({ list }: { list: Idea[] }) {
       <Field label="Titel"><input className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="z. B. Kabinen-Tour Deck 9" data-testid="ws-idea-title" /></Field>
       <Field label="Notizen"><textarea className="field min-h-[90px]" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Hook, Ablauf, Musik …" data-testid="ws-idea-notes" /></Field>
       <Field label="Schlagwörter (mit Komma)"><input className="field" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="kreuzfahrt, tipps" data-testid="ws-idea-tags" /></Field>
-      <button className="btn-primary !py-3" disabled={!title.trim()} data-testid="ws-idea-add" onClick={async () => { await addItem<Idea>({ kind: 'idea', title: title.trim(), notes: notes.trim(), tags: parseTagList(tags) }); setTitle(''); setNotes(''); setTags(''); toast('Idee gespeichert', 'ok'); }}>＋ Idee speichern</button>
+      <button className="btn-primary !py-3" disabled={!title.trim()} data-testid="ws-idea-add" onClick={async () => { const it = { kind: 'idea' as const, title: title.trim(), notes: notes.trim(), tags: parseTagList(tags) }; setTitle(''); setNotes(''); setTags(''); await addItem<Idea>(it); toast('Idee gespeichert', 'ok'); }}>＋ Idee speichern</button>
     </>}>
       <input className="field !py-3" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Ideen durchsuchen" data-testid="ws-idea-search" />
       {allTags.length > 0 && <div className="flex flex-wrap gap-1">{allTags.map((t) => <button key={t} className={q === t ? 'chip-on' : 'chip'} onClick={() => setQ(q === t ? '' : t)}>#{t}</button>)}</div>}
@@ -174,7 +174,7 @@ function Tasks({ list, projects }: { list: Task[]; projects: import('../../types
           <option value="">–</option>{projects.filter((p) => !p.archived).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </Field>
-      <button className="btn-primary !py-3" disabled={!title.trim()} data-testid="ws-task-add" onClick={async () => { await addItem<Task>({ kind: 'task', title: title.trim(), done: false, due: fromDateInput(due), projectId: pid || undefined }); setTitle(''); setDue(''); }}>＋ Aufgabe hinzufügen</button>
+      <button className="btn-primary !py-3" disabled={!title.trim()} data-testid="ws-task-add" onClick={async () => { const it = { kind: 'task' as const, title: title.trim(), done: false, due: fromDateInput(due), projectId: pid || undefined }; setTitle(''); setDue(''); await addItem<Task>(it); }}>＋ Aufgabe hinzufügen</button>
     </>}>
       <div className="flex gap-1.5">
         <button className={!showDone ? 'opt-on' : 'opt'} onClick={() => setShowDone(false)}>Offen ({open.length})</button>
@@ -250,8 +250,9 @@ function MoneyBook({ list, coops }: { list: Money[]; coops: Coop[] }) {
         </Field>}
         {amount && cents == null && <span className="text-xs text-hot">Betrag nicht lesbar – z. B. „250“ oder „1.250,50“.</span>}
         <button className="btn-primary !py-3" disabled={cents == null || !fromDateInput(date)} data-testid="ws-m-add" onClick={async () => {
-          await addItem<Money>({ kind: 'money', date: fromDateInput(date)!, cents: cents!, partner: partner.trim(), note: note.trim(), status, due: status !== 'erhalten' ? fromDateInput(due) : undefined, coopId: coopId || undefined });
-          setAmount(''); setNote(''); setDue(''); toast('Eintrag gespeichert', 'ok');
+          const it = { kind: 'money' as const, date: fromDateInput(date)!, cents: cents!, partner: partner.trim(), note: note.trim(), status, due: status !== 'erhalten' ? fromDateInput(due) : undefined, coopId: coopId || undefined };
+          setAmount(''); setNote(''); setDue('');
+          await addItem<Money>(it); toast('Eintrag gespeichert', 'ok');
         }}>＋ Eintragen</button>
         <div className="border-t border-ink-700 pt-2 mt-1 flex flex-col gap-1.5">
           <b className="text-sm">CSV-Datei importieren</b>
@@ -315,8 +316,9 @@ function Coops({ list, money }: { list: Coop[]; money: Money[] }) {
       <Field label="Ansprechperson (optional)"><input className="field" value={contact} onChange={(e) => setContact(e.target.value)} data-testid="ws-c-contact" /></Field>
       <Field label="Notizen (Absprachen, Hashtags, Kennzeichnung)"><textarea className="field min-h-[60px]" value={notes} onChange={(e) => setNotes(e.target.value)} data-testid="ws-c-notes" /></Field>
       <button className="btn-primary !py-3" disabled={!partner.trim() || feeC === null} data-testid="ws-c-add" onClick={async () => {
-        await addItem<Coop>({ kind: 'coop', partner: partner.trim(), deliverables: deliv.trim(), feeCents: feeC ?? undefined, deadline: fromDateInput(deadline), status: 'anfrage', contact: contact.trim(), notes: notes.trim() });
-        setPartner(''); setDeliv(''); setFee(''); setDeadline(''); setContact(''); setNotes(''); toast('Kooperation gespeichert', 'ok');
+        const it = { kind: 'coop' as const, partner: partner.trim(), deliverables: deliv.trim(), feeCents: feeC ?? undefined, deadline: fromDateInput(deadline), status: 'anfrage' as const, contact: contact.trim(), notes: notes.trim() };
+        setPartner(''); setDeliv(''); setFee(''); setDeadline(''); setContact(''); setNotes('');
+        await addItem<Coop>(it); toast('Kooperation gespeichert', 'ok');
       }}>＋ Kooperation anlegen</button>
       <p className="text-[11px] text-slate-500">Bezahlte Kooperationen müssen als Werbung gekennzeichnet werden („Anzeige“ oder „Werbung“). Plattformen haben dafür eigene Schalter, die easyCut nicht setzen kann.</p>
     </>}>
