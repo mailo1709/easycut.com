@@ -1,5 +1,7 @@
 // Creator-Workspace (C1): Projekt-Pipeline, Ideen, Aufgaben, Einnahmenbuch, Kooperationen, Fristen.
 // iPad zuerst: Vollbild, Menü links, Eingabe und Liste nebeneinander. Alles bleibt auf dem Gerät.
+import { useLlmRun, AiLive } from '../AiDraftBox';
+import { cleanScript, scriptPrompt } from '../../ai/llmPrompts';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { db } from '../../db/db';
 import { useLive } from '../../hooks/useLive';
@@ -126,8 +128,17 @@ function Ideas({ list }: { list: Idea[] }) {
     </>}>
       <input className="field !py-3" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Ideen durchsuchen" data-testid="ws-idea-search" />
       {allTags.length > 0 && <div className="flex flex-wrap gap-1">{allTags.map((t) => <button key={t} className={q === t ? 'chip-on' : 'chip'} onClick={() => setQ(q === t ? '' : t)}>#{t}</button>)}</div>}
-      {shown.map((i) => (
-        <div key={i.id} className="panel p-3 flex flex-col gap-1.5" data-testid="ws-idea">
+      {shown.map((i) => <IdeaCard key={i.id} i={i} />)}
+      {!shown.length && <Empty>{list.length ? 'Nichts gefunden.' : 'Noch keine Ideen. Schreib links deine erste auf.'}</Empty>}
+    </Split>
+  );
+}
+
+function IdeaCard({ i }: { i: Idea }) {
+  const ai = useLlmRun();
+  const script = ai.result ? cleanScript(ai.result.text) : '';
+  return (
+        <div className="panel p-3 flex flex-col gap-1.5" data-testid="ws-idea">
           <div className="flex items-start gap-2">
             <div className="flex-1 min-w-0"><b>{i.title}</b>{i.notes && <p className="text-sm text-slate-300 whitespace-pre-wrap">{i.notes}</p>}</div>
             <Del testid="ws-idea-del" onClick={() => deleteItem(i.id)} />
@@ -137,11 +148,16 @@ function Ideas({ list }: { list: Idea[] }) {
             <span className="flex-1" />
             {i.projectId ? <span className="text-xs text-ok">✓ Projekt angelegt</span> :
               <button className="opt !min-h-[40px] !text-xs" data-testid="ws-idea-project" onClick={async () => { const p = await createProject(i.title); await db.projects.update(p.id, { status: 'idee' }); await updateItem(i.id, { projectId: p.id }); toast(`Projekt „${i.title}“ angelegt (Status: Idee)`, 'ok'); }}>🎬 Als Projekt anlegen</button>}
+            <button className="opt !min-h-[40px] !text-xs" disabled={ai.running} data-testid="ws-idea-ai" onClick={() => ai.run(scriptPrompt({ title: i.title, notes: i.notes }), 260)}>🧠 Skript mit KI</button>
           </div>
+          <AiLive ai={ai} testid="ws-idea-ai-box" />
+          {script && !ai.running && (
+            <div className="flex gap-1.5">
+              <button className="opt-on flex-1" data-testid="ws-idea-ai-apply" onClick={async () => { await updateItem(i.id, { notes: (i.notes ? i.notes + '\n\n' : '') + '— KI-Skriptentwurf —\n' + script }); ai.reset(); toast('Skript-Entwurf in die Notizen übernommen', 'ok'); }}>In Notizen übernehmen</button>
+              <button className="opt" onClick={() => ai.reset()}>Verwerfen</button>
+            </div>
+          )}
         </div>
-      ))}
-      {!shown.length && <Empty>{list.length ? 'Nichts gefunden.' : 'Noch keine Ideen. Schreib links deine erste auf.'}</Empty>}
-    </Split>
   );
 }
 

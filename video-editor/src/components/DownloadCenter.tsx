@@ -12,6 +12,7 @@ import type { Counts } from '../downloads/queue';
 import ModelSection from './ModelSection';
 import VoiceModelSection from './VoiceModelSection';
 import ClipModelSection from './ClipModelSection';
+import LlmModelSection from './LlmModelSection';
 
 function useConnectionWarning(): string | null {
   const c = (navigator as any).connection;
@@ -107,6 +108,8 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
         <VoiceModelSection />
 
         <ClipModelSection />
+
+        <LlmModelSection />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
           <div className="panel p-2"><div className="label">Ausgewählt</div><b>{fmtBytes(remaining)}</b> <span className="text-slate-500 text-xs">noch zu laden</span></div>

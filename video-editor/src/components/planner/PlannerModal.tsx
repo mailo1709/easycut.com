@@ -8,6 +8,8 @@ import { useFileUrl } from '../../hooks/useFileUrl';
 import { PLATFORMS, TAG_SUGGESTIONS, buildPostText, checkPost, groupByDay, parseTags, toLocalInput, fromLocalInput, type Platform, type PlannedPost } from '../../planner/plannerCore';
 import { suggestPost, type PostSuggestion } from '../../planner/suggest';
 import { useProject } from '../../store/projectStore';
+import { useLlmRun, AiLive } from '../AiDraftBox';
+import { parsePost, postPrompt } from '../../ai/llmPrompts';
 import { usePlanner, savePost, deletePost, markPosted, sharePost, addToCalendar, askNotifications, newDraft, type Draft } from '../../planner/planner';
 
 const PL_IDS = Object.keys(PLATFORMS) as Platform[];
@@ -102,12 +104,25 @@ function PostEditor({ draft, onDone }: { draft: Draft; onDone: () => void }) {
   const tags = d.tags ?? [];
   const addTags = (list: string[]) => up({ tags: parseTags([...tags, ...list].join(' ')) });
   const [sugg, setSugg] = useState<PostSuggestion | null>(null);
-  const suggest = async () => {
+  const loadProject = async () => {
     const open = useProject.getState().project;
     const p = d.projectId && d.projectId !== open?.id ? await db.projects.get(d.projectId) : open ?? (await db.projects.orderBy('updatedAt').last());
-    if (!p) { toast('Kein Projekt gefunden – öffne zuerst ein Projekt', 'error'); return; }
+    if (!p) return null;
     const ids = [...new Set(p.data.clips.map((c) => c.assetId).filter(Boolean) as string[])];
     const assets = (await db.assets.bulkGet(ids)).filter((a) => !!a) as any[];
+    return { p, assets };
+  };
+  const ai = useLlmRun();
+  const aiDraft = ai.result ? parsePost(ai.result.text) : null;
+  const aiWrite = async () => {
+    const pr = await loadProject();
+    const keywords = [...new Set((pr?.assets ?? []).flatMap((a: any) => a.tags ?? []))] as string[];
+    await ai.run(postPrompt({ name: pr?.p.name, caption: d.caption, keywords, platforms: d.platforms }), 140);
+  };
+  const suggest = async () => {
+    const pr = await loadProject();
+    if (!pr) { toast('Kein Projekt gefunden – öffne zuerst ein Projekt', 'error'); return; }
+    const { p, assets } = pr;
     const s = suggestPost(p.name, p.data, assets);
     setSugg(s);
     up({ caption: d.caption?.trim() ? d.caption : s.caption, title: d.title?.trim() ? d.title : s.titles[0], projectId: d.projectId ?? p.id });
@@ -169,7 +184,18 @@ function PostEditor({ draft, onDone }: { draft: Draft; onDone: () => void }) {
 
       {/* 4. Text */}
       <section className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2"><div className="text-sm font-semibold flex-1">4. Text</div><button className="opt !min-h-[34px] !text-xs" onClick={suggest} data-testid="post-suggest">✨ Vorschläge aus dem Projekt</button></div>
+        <div className="flex items-center gap-2"><div className="text-sm font-semibold flex-1">4. Text</div><button className="opt !min-h-[34px] !text-xs" onClick={suggest} data-testid="post-suggest">✨ Vorschläge aus dem Projekt</button><button className="opt !min-h-[34px] !text-xs" disabled={ai.running} onClick={aiWrite} data-testid="post-ai">🧠 KI-Text</button></div>
+        <AiLive ai={ai} testid="post-ai-box" />
+        {aiDraft && !ai.running && (aiDraft.title || aiDraft.caption || aiDraft.tags.length > 0) && (
+          <div className="flex gap-1.5">
+            <button className="opt-on flex-1" data-testid="post-ai-apply" onClick={() => {
+              up({ ...(aiDraft.title ? { title: aiDraft.title } : {}), ...(aiDraft.caption ? { caption: aiDraft.caption } : {}) });
+              if (aiDraft.tags.length) addTags(aiDraft.tags);
+              ai.reset(); toast('KI-Entwurf übernommen – bitte noch mal lesen', 'ok');
+            }}>Übernehmen{aiDraft.tags.length ? ` (+${aiDraft.tags.length} Hashtags)` : ''}</button>
+            <button className="opt" onClick={() => ai.reset()} data-testid="post-ai-discard">Verwerfen</button>
+          </div>
+        )}
         {sugg && sugg.titles.length > 0 && (
           <div className="flex flex-wrap gap-1.5" data-testid="post-titles">
             <span className="text-[11px] text-slate-400 self-center">Titel:</span>
