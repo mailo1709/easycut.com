@@ -3,15 +3,16 @@ import WindowOverlay from './color/WindowOverlay';
 import { Renderer } from '../engine/renderer';
 import { attachRenderer, togglePlay, requestStill } from '../engine/player';
 import { useProject } from '../store/projectStore';
-import { useUI } from '../store/uiStore';
+import { useUI, toast } from '../store/uiStore';
 import { SAFE_ZONES, type SafePlatform } from '../ai/doctor';
 import { updateText } from '../store/actions';
 import { previewDragHandler } from './previewDrag';
 import { useColor, scopeTap } from '../color/colorStore';
 
 /** Vorschau-Auflösung: kurze Seite 720 px, lange Seite passend zum Projektformat */
-export function previewDims(w: number, h: number) {
-  const k = 720 / Math.min(w, h);
+export const PREVIEW_Q = [360, 540, 720, 1080];
+export function previewDims(w: number, h: number, q = useUI.getState().previewQ) {
+  const k = q / Math.min(w, h);
   return { W: Math.round((w * k) / 2) * 2, H: Math.round((h * k) / 2) * 2 };
 }
 
@@ -23,6 +24,7 @@ export default function Preview() {
   const [err, setErr] = useState<string | null>(null);
   const fullscreen = useUI((s) => s.fullscreen);
   const safeZones = useUI((s) => s.safeZones);
+  const previewQ = useUI((s) => s.previewQ);
   const safePlatform = useUI((s) => s.safePlatform);
   const SZ = SAFE_ZONES[safePlatform];
   const sel = useProject((s) => s.project?.data.clips.find((c) => c.id === s.selectedId));
@@ -66,10 +68,10 @@ export default function Preview() {
 
   // Format geändert → Renderer-Größe anpassen
   useEffect(() => {
-    const { W, H } = previewDims(pw, ph);
+    const { W, H } = previewDims(pw, ph, previewQ);
     rendRef.current?.resize(W, H);
     requestStill();
-  }, [pw, ph]);
+  }, [pw, ph, previewQ]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -147,6 +149,8 @@ export default function Preview() {
               <div className="absolute border border-white/25 rounded-sm" style={{ left: `${SZ.left * 100}%`, right: `${(1 - SZ.right) * 100}%`, top: `${SZ.top * 100}%`, bottom: `${(1 - SZ.bottom) * 100}%` }} />
             </div>
           )}
+          <button className="absolute top-1 left-1 z-10 text-[10px] px-1.5 py-0.5 rounded bg-black/55 text-white/80 hover:text-white tabular-nums" title="Vorschauqualität – kleiner = flüssiger bei 4K (Export bleibt in voller Qualität)"
+            onClick={(e) => { e.stopPropagation(); const i = PREVIEW_Q.indexOf(previewQ); const q = PREVIEW_Q[(i + 1) % PREVIEW_Q.length]; useUI.getState().setPreviewQ(q); toast(`Vorschau ${q}p${q < 720 ? ' – flüssiger' : q > 720 ? ' – schärfer, braucht mehr Leistung' : ''}`); }} data-testid="preview-quality">{previewQ}p</button>
           {safeZones && <div className="absolute top-1 right-1 z-10 flex gap-1 text-[10px]">
             {(Object.keys(SAFE_ZONES) as SafePlatform[]).map((p) => <button key={p} className={`px-1.5 py-0.5 rounded ${p === safePlatform ? 'bg-white text-black' : 'bg-black/70'}`} onClick={() => useUI.getState().setSafePlatform(p)} data-testid={`safe-${p}`}>{SAFE_ZONES[p].label.split(' ')[0]}</button>)}
             <button className="px-1.5 py-0.5 rounded bg-black/70" onClick={() => useUI.getState().setSafeZones(false)} data-testid="safe-zones-off" aria-label="Sicherheitsbereiche ausblenden">✕</button>

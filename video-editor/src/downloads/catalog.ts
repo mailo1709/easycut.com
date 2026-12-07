@@ -98,7 +98,7 @@ export const estimateBytes = (p: PackageDef, target = p.target) => target * p.av
  */
 export const PLAN_50: Record<string, number> = Object.fromEntries([
   ...['natur', 'meer', 'stadt', 'weltraum', 'horror', 'hintergrund', 'greenscreen', 'cinematic', 'reisen', 'drohne', 'menschen', 'fahrzeuge', 'technik', 'sport', 'zeitlupe', 'zeitraffer', 'gaming'].map((s) => [`video-${s}`, 60]),
-  ...['architektur', 'alltag', 'doku'].map((s) => [`video-${s}`, 30]),
+  ...['architektur', 'alltag', 'doku'].map((s) => [`video-${s}`, 20]),
   ['image-filmkorn', 300], ['image-licht', 500], ['image-doku', 500],
   ...['spannend', 'traurig', 'episch', 'chill', 'horror', 'lustig', 'elektronisch'].map((s) => [`music-${s}`, 190]),
   ...['whoosh', 'hit', 'impact', 'riser', 'ambience', 'horror', 'comedy', 'ui', 'natur', 'drop', 'explosion', 'film', 'gaming'].map((s) => [`sfx-${s}`, 1540]),

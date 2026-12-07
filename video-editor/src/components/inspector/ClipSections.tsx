@@ -117,6 +117,7 @@ export function MotionSection({ c }: { c: Clip }) {
       <Row label="Ken Burns (Zoom/Schwenk)"><Seg value={c.kenBurns ?? 'none'} options={KENBURNS} onChange={(v) => set(c, { kenBurns: v })} /></Row>
       <Row label="Wackeln (Shake)"><Slider value={c.shake ?? 0} min={0} max={1} step={0.01} onChange={(v, l) => set(c, { shake: v }, l)} fmt={pct} /></Row>
       <Row label="Bildausschnitt"><Seg value={c.fit ?? 'cover'} options={[{ id: 'cover', label: 'Füllen' }, { id: 'contain', label: 'Einpassen' }]} onChange={(v) => set(c, { fit: v })} /></Row>
+      <SceneFormat c={c} />
     </>
   );
 }
@@ -129,5 +130,28 @@ export function OverlaySection({ c }: { c: Clip }) {
         <Seg value={c.blend ?? 'screen'} options={[{ id: 'normal', label: 'Normal' }, { id: 'screen', label: 'Aufhellen' }, { id: 'add', label: 'Addieren' }, { id: 'multiply', label: 'Multiplizieren' }]} onChange={(v) => set(c, { blend: v })} />
       </Row>
     </>
+  );
+}
+
+const SCENE_AR = [{ id: '0', label: 'Projekt' }, { id: '1.7778', label: '16:9' }, { id: '0.5625', label: '9:16' }, { id: '1', label: '1:1' }, { id: '0.8', label: '4:5' }, { id: '2.39', label: 'Kino' }];
+/** Eigenes Seitenverhältnis nur für diese Szene – Original bleibt unverändert, jederzeit umstellbar */
+function SceneFormat({ c }: { c: Clip }) {
+  const fr = c.frame;
+  const cur = fr ? (SCENE_AR.find((o) => Math.abs(Number(o.id) - fr.aspect) < 0.01)?.id ?? 'x') : '0';
+  return (
+    <Row label="Szenen-Format (nur dieser Clip)">
+      <div className="flex flex-wrap gap-1" data-testid="scene-ar">
+        {SCENE_AR.map((o) => (
+          <button key={o.id} className={`px-2 py-1.5 rounded-lg text-xs ${cur === o.id ? 'bg-accent text-ink-950 font-bold' : 'bg-ink-700'}`} data-testid={`scene-ar-${o.label}`}
+            onClick={() => set(c, { frame: o.id === '0' ? undefined : { aspect: Number(o.id), bg: fr?.bg ?? 'blur', color: fr?.color } })}>{o.label}</button>
+        ))}
+      </div>
+      {fr && (
+        <div className="flex items-center gap-1 mt-1.5">
+          <Seg value={fr.bg} options={[{ id: 'blur', label: 'Unschärfe' }, { id: 'color', label: 'Farbe' }, { id: 'none', label: 'Projekt-Hintergrund' }]} onChange={(v) => set(c, { frame: { ...fr, bg: v } })} />
+          {fr.bg === 'color' && <input type="color" value={fr.color ?? '#000000'} onChange={(e) => set(c, { frame: { ...fr, color: e.target.value } })} className="w-9 h-9 rounded bg-transparent" data-testid="scene-ar-color" aria-label="Hintergrundfarbe" />}
+        </div>
+      )}
+    </Row>
   );
 }

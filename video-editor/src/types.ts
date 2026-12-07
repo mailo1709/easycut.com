@@ -230,6 +230,8 @@ export interface Clip {
   kenBurns?: KenBurnsPreset;
   shake?: number; // 0..1
   fit?: 'cover' | 'contain';
+  /** Eigenes Seitenverhältnis dieser Szene (z. B. 16:9 im 9:16-Projekt), Rest mit Unschärfe/Farbe gefüllt. Nicht-destruktiv. */
+  frame?: ClipFrame;
   opacity?: number;
   blend?: 'normal' | 'screen' | 'multiply' | 'add';
   /** Visueller Effekt (siehe engine/effects.ts) */
@@ -364,3 +366,5 @@ export function emptyProjectData(): ProjectData {
 
 export const uid = () =>
   (crypto as any).randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+export interface ClipFrame { aspect: number; bg: 'blur' | 'color' | 'none'; color?: string }

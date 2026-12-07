@@ -32,6 +32,9 @@ interface UI {
   multi: boolean;
   setTool(t: UI['tool']): void;
   setMulti(m: boolean): void;
+  /** Vorschauqualität (kürzere Bildseite in Pixeln) – kleiner = flüssiger bei 4K */
+  previewQ: number;
+  setPreviewQ(q: number): void;
   /** Magnetisches Einrasten in der Timeline */
   snap: boolean;
   setSnap(on: boolean): void;
@@ -60,6 +63,8 @@ export const useUI = create<UI>((set) => ({
   multi: false,
   setTool: (tool) => set({ tool }),
   setMulti: (multi) => set({ multi }),
+  previewQ: (() => { try { return Number(localStorage.getItem('previewQ')) || 720; } catch { return 720; } })(),
+  setPreviewQ: (previewQ) => { try { localStorage.setItem('previewQ', String(previewQ)); } catch { /* egal */ } set({ previewQ }); },
   snap: (() => { try { return localStorage.getItem('snap') !== '0'; } catch { return true; } })(),
   setSnap: (snap) => { try { localStorage.setItem('snap', snap ? '1' : '0'); } catch { /* egal */ } set({ snap }); },
   toast: (text, kind = 'info') => {

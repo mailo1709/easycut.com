@@ -380,6 +380,23 @@ try {
   await page.click('[data-testid=filter-cinematic]');
   await closePanel();
   {
+    // Creator-Suite: eigenes Seitenverhältnis nur für diese Szene (16:9 im 9:16-Projekt, Rest unscharf)
+    const shot = async () => { const b64 = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64'); return page.evaluate(async (b) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = 18; t.height = 32; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 18, 32); return Array.from(g.getImageData(0, 0, 18, 32).data); }, b64); };
+    const a0 = await shot();
+    await tool('clip-motion');
+    await page.click('[data-testid="scene-ar-16:9"]');
+    await closePanel(); await sleep(700);
+    const a1 = await shot();
+    // obere Bildzeile (Unschärfe-Bereich) vs. Mitte: Mitte muss sich vom unscharfen Rand unterscheiden
+    let dTop = 0; for (let i = 0; i < 18 * 4 * 4; i++) dTop += Math.abs(a0[i] - a1[i]); dTop /= 18 * 4 * 4;
+    await sleep(900);
+    const fr = (await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('projects').objectStore('projects').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].data); }; }))).clips.find((c) => c.frame)?.frame;
+    fr && Math.abs(fr.aspect - 16 / 9) < 0.01 && fr.bg === 'blur' && dTop > 2 ? ok(`Szenen-Format 16:9 mit Unschärfe-Rand (Rand-Δ ${dTop.toFixed(1)})`) : fail('Szenen-Format ' + JSON.stringify({ fr, dTop }));
+    await tool('clip-motion');
+    await page.click('[data-testid="scene-ar-Projekt"]');
+    await closePanel();
+  }
+  {
     await sleep(1300);
     const types = (await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('projects').objectStore('projects').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].data); }; }))).clips.filter((c) => c.track === 'video').map((c) => c.transitionIn?.type).filter(Boolean);
     types.includes('whipleft') && types.includes('glitch') ? ok('3 Übergänge + Filter gesetzt (' + types.join(', ') + ')') : fail('Übergänge: ' + types.join(','));
