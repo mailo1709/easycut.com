@@ -81,6 +81,8 @@ describe('Auswertung', () => {
     expect(t.value).toBe(4200); expect(t.prev).toBe(2800); expect(t.change).toBeCloseTo(0.5);
     const t2 = total(days(30, () => 10), 'views', periodOf(28, [], now), 'tiktok')!;
     expect(t2.change).toBeUndefined(); // nur 2 Vortage → kein Vergleich
+    const t3 = total(days(42, (i) => (i < 14 ? 100 : 150)), 'views', periodOf(28, [], now), 'tiktok')!;
+    expect(t3.change).toBeCloseTo(0.5); // 14 Vortage: Tagesschnitt 150 vs 100, nicht Summe 4200 vs 1400
   });
   it('Trend, Wochentag, Ausreißer', () => {
     const rows = days(42, (i, t) => 100 + i * 5 + (new Date(t).getDay() === 6 ? 80 : 0) + (i === 30 ? 2000 : 0));

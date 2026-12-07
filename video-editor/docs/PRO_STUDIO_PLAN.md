@@ -205,6 +205,23 @@ Jeder Schritt ist eine eigene Etappe: Build, Unit-Tests, Browser-Test auf Handy 
     - Kein Steuerprogramm: keine Umsatzsteuer, keine Ausgaben- oder Gewinnrechnung, keine Belege.
     - Erinnerungen an Fristen gibt es nur in der App. Für Push-Mitteilungen bei geschlossener App nutze den Kalender-Eintrag im Posting-Planer.
     - Ohne iCloud keine Synchronisierung zwischen iPad und iPhone. Zum Übertragen dient die Datensicherung.
+- **C2 (Statistik per Import) erledigt.** Zu finden im Workspace unter „📊 Statistik“, gebaut fürs iPad.
+  - **Import** eigener Export-Dateien als **CSV oder Excel (.xlsx)**. Der Excel-Leser nutzt das schon vorhandene fflate, es kommt keine neue Abhängigkeit dazu.
+    - Erkannt werden Kopfzeile (auch nach Vorspann-Zeilen), Plattform (aus Datei- und Spaltennamen), Art (Tageswerte oder Beiträge), Datum, Titel, Link und Kennzahlen, auf Deutsch und Englisch.
+    - Lesbare Datumsformate: ISO, deutsch, US, „Nov 8, 2026“, „November 8“ ohne Jahr, Excel-Datumszellen.
+    - Vor dem Import lässt sich jede Zuordnung prüfen und ändern, mit Vorschau.
+    - Summenzeilen und unlesbare Zeilen werden übersprungen und gemeldet. Erneuter Import überschreibt dieselben Tage oder Beiträge, statt sie doppelt zu zählen.
+  - **Übersicht:**
+    - Zeitraum (7/28/90/365 Tage, alles), Kennzahl, Plattformen ein- und ausschaltbar.
+    - Kacheln mit Summe und Vergleich zum Zeitraum davor. Der Vergleich nutzt den **Tagesdurchschnitt** und erscheint nur, wenn davor mindestens die Hälfte der Tage Daten hat.
+    - Liniendiagramm mit festen Plattform-Farben: Tage ohne Daten bleiben Lücken statt Null. Beim Berühren zeigt ein Tooltip die Werte, eine Tabellenansicht gibt es auch.
+    - Beitragsliste, sortierbar nach jeder Kennzahl.
+  - **Regelbasierte Auswertung** mit genannter Datengrundlage: Trend (ab 14 Tagen), stärkster Wochentag (ab 21 Tagen, als Median), Ausreißer-Tag, Beiträge weit über dem Median, Interaktionsrate (ab 5 Beiträgen). Bei zu wenig Daten kommt ausdrücklich keine Aussage.
+  - Ehrliche Grenzen:
+    - Keine Verbindung zu TikTok, Instagram oder YouTube: Es zählen nur Dateien, die du selbst herunterlädst. Live-Zahlen gäbe es erst mit S1/S2 (Entwicklerkonten).
+    - Die Erkennung arbeitet über Spaltennamen. Getestet ist sie mit **nachgebauten** Beispieldateien, nicht mit echten Exporten. Wenn eine Plattform ihr Format ändert, musst du die Spalten im Import einmal von Hand zuordnen.
+    - Die Auswertung zeigt Zusammenhänge, keine Ursachen.
+    - Excel: Formeln werden nicht berechnet, es zählt der gespeicherte Wert. Bei mehreren Tabellenblättern wählst du eines pro Import.
 
 ---
 

@@ -208,8 +208,19 @@ export function total(rows: StatRow[], metric: string, p: Period, platform: Plat
   if (!cur.length) return null;
   const agg = (l: StatRow[]) => (metricAgg(metric) === 'last' ? l[l.length - 1].metrics[metric] : l.reduce((s, r) => s + r.metrics[metric], 0));
   const t: Total = { value: agg(cur), days: cur.length, prevDays: prev.length };
-  if (prev.length >= n / 2 && cur.length >= n / 2) { t.prev = agg(prev); if (t.prev) t.change = (t.value - t.prev) / Math.abs(t.prev); }
+  // Vergleich fair halten: bei Summen den Tagesdurchschnitt vergleichen (Lücken in den Daten verfälschen sonst das Ergebnis)
+  if (prev.length >= n / 2 && cur.length >= n / 2) {
+    t.prev = agg(prev);
+    const a = metricAgg(metric) === 'last' ? t.value : t.value / cur.length, b = metricAgg(metric) === 'last' ? t.prev : t.prev / prev.length;
+    if (b) t.change = (a - b) / Math.abs(b);
+  }
   return t;
+}
+
+/** Summe einer Kennzahl über die Beiträge im Zeitraum (für Plattformen, von denen nur Beitragsdaten vorliegen) */
+export function postTotal(rows: StatRow[], metric: string, p: Period, platform: Platform): { value: number; posts: number } | null {
+  const l = rows.filter((r) => r.kind === 'post' && r.platform === platform && r.date != null && inP(r.date, p) && r.metrics[metric] != null);
+  return l.length ? { value: l.reduce((a, r) => a + r.metrics[metric], 0), posts: l.length } : null;
 }
 
 export interface Insight { id: string; title: string; text: string; basis: string; tone: 'good' | 'bad' | 'neutral' }
@@ -255,7 +266,7 @@ export function insights(rows: StatRow[], metric: string, p: Period, platform: P
       .map((r) => ['likes', 'comments', 'shares', 'saves'].reduce((s, k) => s + (r.metrics[k] ?? 0), 0) / r.metrics.views);
     if (eng.length >= 5) out.push({ id: 'eng', title: `Interaktionsrate ${(median(eng) * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} % (Median)`, text: 'So viele Aufrufe führen zu Likes, Kommentaren, Teilen oder Speichern. Bestes Viertel ab ' + (([...eng].sort((a, b) => a - b)[Math.floor(eng.length * 0.75)]) * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' %.', basis: `${eng.length} Beiträge mit Aufrufen`, tone: 'neutral' });
   }
-  if (!out.length) out.push({ id: 'none', title: 'Noch zu wenig Daten', text: 'Für eine Auswertung braucht es mindestens 14 Tageswerte (Trend), 21 Tage (Wochentage) oder 5 Beiträge.', basis: `${days.length} Tage, ${posts.length} Beiträge`, tone: 'neutral' });
+  if (!out.length && (days.length || posts.length)) out.push({ id: 'none', title: 'Noch zu wenig Daten', text: 'Für eine Auswertung braucht es mindestens 14 Tageswerte (Trend), 21 Tage (Wochentage) oder 5 Beiträge.', basis: `${days.length} Tage, ${posts.length} Beiträge`, tone: 'neutral' });
   return out;
 }
 

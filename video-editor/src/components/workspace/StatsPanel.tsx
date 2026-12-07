@@ -4,7 +4,7 @@ import { db } from '../../db/db';
 import { useLive } from '../../hooks/useLive';
 import { toast } from '../../store/uiStore';
 import {
-  PLATFORMS, METRICS, buildRows, daysIn, fmtMetric, guessMapping, insights, metricAgg, metricLabel, periodOf, readTable, series, total, DAY,
+  PLATFORMS, METRICS, buildRows, daysIn, fmtMetric, guessMapping, insights, metricAgg, metricLabel, periodOf, postTotal, readTable, series, total, DAY,
   type Mapping, type Platform, type StatRow,
 } from '../../stats/statsCore';
 import { saveImport, deleteImport } from '../../stats/stats';
@@ -62,14 +62,15 @@ export default function StatsPanel() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {shownPl.map((id) => {
             const t = total(rows, m, p, id);
+            const pt = !t ? postTotal(rows, m, p, id) : null;
             return (
               <div key={id} className="panel p-3" data-testid={`stat-total-${id}`} data-value={t?.value ?? ''} data-change={t?.change ?? ''}>
                 <div className="flex items-center gap-1.5 label"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: pl(id).color }} />{pl(id).label}</div>
-                <div className="text-2xl font-bold tabular-nums">{t ? fmtMetric(m, t.value) : '–'}</div>
+                <div className="text-2xl font-bold tabular-nums">{t ? fmtMetric(m, t.value) : pt ? fmtMetric(m, pt.value) : '–'}</div>
                 <div className="text-[11px] text-slate-400">
-                  {!t ? 'keine Tageswerte im Zeitraum' : <>
+                  {!t ? (pt ? `Summe aus ${pt.posts} Beiträgen (keine Tageswerte)` : `keine Daten zu „${metricLabel(m)}“ im Zeitraum`) : <>
                     {metricAgg(m) === 'last' ? 'letzter Stand' : `Summe aus ${t.days} von ${daysIn(p)} Tagen`}
-                    {t.change != null ? <span className={t.change >= 0 ? 'text-ok' : 'text-hot'}> · {t.change >= 0 ? '▲' : '▼'} {Math.abs(Math.round(t.change * 100))} % ggü. davor</span> : <span> · kein Vergleich (zu wenig Daten davor)</span>}
+                    {t.change != null ? <span className={t.change >= 0 ? 'text-ok' : 'text-hot'}> · {t.change >= 0 ? '▲' : '▼'} {Math.abs(Math.round(t.change * 100))} % {metricAgg(m) === 'last' ? 'ggü. davor' : 'Ø pro Tag ggü. davor'}</span> : <span> · kein Vergleich (zu wenig Daten davor)</span>}
                   </>}
                 </div>
               </div>

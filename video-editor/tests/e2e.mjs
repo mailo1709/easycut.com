@@ -2631,7 +2631,7 @@ try {
       await page.waitForSelector('[data-testid=stat-total-tiktok]');
       const tv = await page.locator('[data-testid=stat-total-tiktok]').getAttribute('data-value');
       const tch = +(await page.locator('[data-testid=stat-total-tiktok]').getAttribute('data-change'));
-      +tv === sum28 && Math.abs(tch - (sum28 - sumPrev) / sumPrev) < 1e-6 ? ok(`Aufrufe 28 Tage: ${(+tv).toLocaleString('de-DE')} (▲ ${Math.round(tch * 100)} % ggü. den 28 Tagen davor, dort 14 Tage Daten)`) : fail('Summe ' + JSON.stringify({ tv, sum28, tch }));
+      +tv === sum28 && Math.abs(tch - ((sum28 / 28) / (sumPrev / 14) - 1)) < 1e-6 ? ok(`Aufrufe 28 Tage: ${(+tv).toLocaleString('de-DE')} (▲ ${Math.round(tch * 100)} % Ø pro Tag ggü. davor – dort nur 14 Tage Daten, daher Tagesschnitt statt Summe)`) : fail('Summe ' + JSON.stringify({ tv, sum28, tch }));
       // YouTube als Excel-Datei (mit Vorspann-Zeile)
       const { zipSync, strToU8 } = await import('fflate');
       const cells = [['Kanal-Export'], ['Datum', 'Aufrufe', 'Wiedergabezeit (Stunden)', 'Abonnenten']];
