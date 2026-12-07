@@ -43,6 +43,8 @@ class easyCutDB extends Dexie {
   /** KI-Regie: zwischengespeicherte Analysen je Medium */
   aiProfiles!: Table<{ assetId: string; v: number; profile: MediaProfile; at: number }, string>;
   embeds!: Table<{ assetId: string; v: number[]; model: string; at: number }, string>;
+  /** Creator-Workspace: Ideen, Aufgaben, Einnahmen, Kooperationen (nur auf dem Gerät) */
+  work!: Table<import('../workspace/workspaceCore').WorkItem, string>;
   memory!: Table<{ id: string; stats?: import('../ai/memory').Stats; at: number; enabled?: boolean; removed?: Record<string, string[]> }, string>;
   constructor() {
     super('seacut');
@@ -79,6 +81,8 @@ class easyCutDB extends Dexie {
     this.version(8).stores({ embeds: 'assetId' });
     // v9: Creator Memory (Vorlieben je Projekt + Einstellungen, nur auf dem Gerät)
     this.version(9).stores({ memory: 'id' });
+    // v10: Creator-Workspace (C1)
+    this.version(10).stores({ work: 'id, kind, createdAt' });
   }
 }
 

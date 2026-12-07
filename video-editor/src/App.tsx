@@ -1,4 +1,6 @@
 import { useProject } from './store/projectStore';
+import { lazy, Suspense } from 'react';
+const WorkspaceModal = lazy(() => import('./components/workspace/WorkspaceModal'));
 import { useUI } from './store/uiStore';
 import Home from './components/home/Home';
 import Editor from './components/Editor';
@@ -57,6 +59,7 @@ export default function App() {
         </div>
       )}
       <PlannerModal />
+      {modal === 'workspace' && <Suspense fallback={null}><WorkspaceModal /></Suspense>}
       {modal === 'camera' && <CameraStudio code={camCode} onClose={() => { setCamCode(undefined); useUI.getState().setModal(null); }} />}
       <ItemSheet />
       <PlanBar />

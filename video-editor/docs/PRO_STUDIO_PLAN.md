@@ -188,6 +188,23 @@ Jeder Schritt ist eine eigene Etappe: Build, Unit-Tests, Browser-Test auf Handy 
     - Die Laufweite gilt Buchstabe für Buchstabe. Bei Schriften mit verbundenen Buchstaben (z. B. Pacifico) entstehen dann Lücken.
     - Die Grafik-Elemente sind fest gezeichnete Formen und keine frei verformbaren Vektorgrafiken. Pfeile und Sprechblasen lassen sich nicht einzeln, sondern nur mit dem Text verschieben.
     - Eine Vorlagen-Datei enthält nur den Stil. Schriften aus „Eigene Schrift“ müssen auf dem anderen Gerät ebenfalls importiert sein.
+- **C1 (Creator-Workspace und Finanzen) erledigt.** Er ist fürs iPad gebaut: Vollbild, Menü links, Eingabe und Liste nebeneinander. Zu finden auf der Startseite unter „Workspace“.
+  - **Projekte nach Arbeitsschritt:** Idee → Skript → Aufnahme → Schnitt → Kontrolle → Geplant → Veröffentlicht → Analyse. Alte Stände werden umgedeutet: „In Arbeit“ wird zu Schnitt, „Fertig“ zu Kontrolle. Wer im Posting-Planer einplant, setzt das Projekt auf „Geplant“, wer postet, auf „Veröffentlicht“.
+  - **Ideen-Datenbank** mit Notizen, Schlagwörtern und Suche. „Als Projekt anlegen“ legt ein Projekt mit Status „Idee“ an.
+  - **Aufgaben** mit Datum und Projekt-Verknüpfung.
+  - **Fristen:** Aufgaben, Abgaben aus Kooperationen und Zahlungsziele stehen sortiert in einer Liste. Überfälliges ist rot markiert. Die Startseite zeigt die Zahl der Fristen der nächsten 3 Tage.
+  - **Einnahmenbuch:**
+    - Jeder Eintrag hat einen Stand: geschätzt, bestätigt oder erhalten.
+    - Es gibt Zahlungsziele. Summen zeigen „Noch offen“ und „Überfällig“, jeweils pro Jahr.
+    - **CSV-Import** aus einer eigenen Liste, einem Bank-Export oder einem Rechnungsprogramm. Nötig sind die Spalten Datum und Betrag. Ausgaben, Doppelte und unlesbare Zeilen werden übersprungen, und die Zeilennummer wird gemeldet.
+    - **CSV-Export** für Excel und Numbers.
+  - **Kooperationen:** Partner, Leistung, Honorar, Abgabetermin, Ansprechperson, Notizen und Stand. „Honorar ins Einnahmenbuch“ trägt es als „bestätigt“ ein, mit Zahlungsziel 30 Tage nach Abgabe.
+  - Alles liegt nur auf dem Gerät und ist in der Datensicherung (Einstellungen) enthalten.
+  - Ehrliche Grenzen:
+    - Keine Verbindung zu Bank, PayPal oder Plattformen. Zahlen kommen nur aus deinen Einträgen oder Dateien.
+    - Kein Steuerprogramm: keine Umsatzsteuer, keine Ausgaben- oder Gewinnrechnung, keine Belege.
+    - Erinnerungen an Fristen gibt es nur in der App. Für Push-Mitteilungen bei geschlossener App nutze den Kalender-Eintrag im Posting-Planer.
+    - Ohne iCloud keine Synchronisierung zwischen iPad und iPhone. Zum Übertragen dient die Datensicherung.
 
 ---
 

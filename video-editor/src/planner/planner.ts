@@ -1,3 +1,4 @@
+import { PROJECT_STATUS, statusOf } from '../library/projectCheck';
 // Posting-Planer: Beiträge speichern, erinnern, teilen, Kalender-Eintrag
 import { create } from 'zustand';
 import { db } from '../db/db';
@@ -52,6 +53,13 @@ export async function savePost(d: Draft): Promise<PlannedPost> {
   // Wenn die Zeit geändert wurde, darf wieder erinnert werden
   if (old && old.at !== post.at) notified.delete(id);
   await db.posts.put(post);
+  // Workspace: Projekt rückt beim Planen auf „Geplant“ (nur vorwärts)
+  if (post.projectId && post.status === 'planned') {
+    const pr = await db.projects.get(post.projectId).catch(() => undefined);
+    const order = PROJECT_STATUS.map((x) => x.id as string);
+    const cur = statusOf(pr?.status)?.id;
+    if (pr && (!cur || order.indexOf(cur) < order.indexOf('geplant'))) await db.projects.update(pr.id, { status: 'geplant' }).catch(() => {});
+  }
   rememberPlatforms(post.platforms);
   return post;
 }
