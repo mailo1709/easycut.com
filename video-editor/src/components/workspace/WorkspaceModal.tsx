@@ -7,13 +7,14 @@ import { useUI, toast } from '../../store/uiStore';
 import { useProject, createProject } from '../../store/projectStore';
 import { PROJECT_STATUS, statusOf } from '../../library/projectCheck';
 import { shareOrDownload } from '../../ui/share';
+import StatsPanel from './StatsPanel';
 import { addItem, updateItem, deleteItem, importMoneyFile } from '../../workspace/workspace';
 import {
   COOP_STATUS, MONEY_STATUS, daysLabel, deadlines, fmtDate, fmtEuro, fromDateInput, inYear, moneySums, moneyToCsv, parseAmount, parseTagList, toDateInput,
   type Coop, type CoopStatus, type Idea, type Money, type MoneyStatus, type Task, type WorkItem,
 } from '../../workspace/workspaceCore';
 
-type Tab = 'pipeline' | 'ideen' | 'aufgaben' | 'geld' | 'koop' | 'fristen';
+type Tab = 'pipeline' | 'ideen' | 'aufgaben' | 'geld' | 'koop' | 'fristen' | 'statistik';
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'pipeline', icon: '🎬', label: 'Projekte' },
   { id: 'ideen', icon: '💡', label: 'Ideen' },
@@ -21,6 +22,7 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'fristen', icon: '⏰', label: 'Fristen' },
   { id: 'geld', icon: '💶', label: 'Einnahmen' },
   { id: 'koop', icon: '🤝', label: 'Kooperationen' },
+  { id: 'statistik', icon: '📊', label: 'Statistik' },
 ];
 
 export default function WorkspaceModal() {
@@ -54,6 +56,7 @@ export default function WorkspaceModal() {
           {tab === 'fristen' && <Deadlines list={dl} onGo={setTab} />}
           {tab === 'geld' && <MoneyBook list={of('money')} coops={of('coop')} />}
           {tab === 'koop' && <Coops list={of('coop')} money={of('money')} />}
+          {tab === 'statistik' && <StatsPanel />}
         </main>
       </div>
     </div>
