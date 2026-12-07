@@ -1,6 +1,7 @@
 // Format-Fabrik: mehrere Formate auf einmal – Ausschnitt folgt der Person, Texte in sichere Zonen, Export nacheinander
 import { useEffect, useRef, useState } from 'react';
-import { useProject, saveNow } from '../../store/projectStore';
+import { addLog, type BitrateMode } from '../../export/exportCenter';
+import { useProject, saveNow, projectDuration } from '../../store/projectStore';
 import { exportProject, exportDims } from '../../export/exporter';
 import { FACTORY_FORMATS, canReframe, type FactoryFormat } from '../../export/formatFactoryCore';
 import { analyzePeople, buildVariant } from '../../export/formatFactory';
@@ -13,8 +14,8 @@ import { requestStill } from '../../engine/player';
 
 type Done = { f: FactoryFormat; blob: Blob; url: string; reframed: number; texts: number; seconds: number };
 
-export default function FormatFactory({ short, fps, codec, bitrateFor, onBusy, onPreview }: {
-  short: number; fps: number; codec: 'h264' | 'hevc';
+export default function FormatFactory({ short, fps, codec, bitrateMode, bitrateFor, onBusy, onPreview }: {
+  short: number; fps: number; codec: 'h264' | 'hevc'; bitrateMode?: BitrateMode;
   bitrateFor: (W: number, H: number) => number;
   onBusy: (b: boolean) => void;
   onPreview: () => void;
@@ -69,19 +70,21 @@ export default function FormatFactory({ short, fps, codec, bitrateFor, onBusy, o
         const v = buildVariant(d, f, { follow, safeText }, centers);
         const { W, H } = exportDims(f.w, f.h, short);
         const base = 0.3 + (0.7 * i) / list.length, span = 0.7 / list.length;
+        const br = bitrateFor(W, H) * (codec === 'hevc' ? 0.6 : 1);
         const r = await exportProject({ ...project, data: v.data }, {
-          bitrate: bitrateFor(W, H) * (codec === 'hevc' ? 0.6 : 1), short, fps, codec, signal,
+          bitrate: br, short, fps, codec, bitrateMode, signal,
           onProgress: (p, label) => setBusy({ p: base + p * span, label: `${f.label} (${i + 1}/${list.length}): ${label}` }),
         });
         const name = `${project.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim() || 'video'} ${f.id.replace(':', 'x')}.mp4`;
         writeFile(`exports/${name}`, r.blob).catch(() => {});
+        addLog({ project: project.name, kind: 'format', ok: true, W, H, fps, codec, mode: bitrateMode ?? 'variable', bitrate: br, seconds: r.seconds, duration: projectDuration(v.data), bytes: r.blob.size, method: r.method, file: `exports/${name}` });
         out.push({ f, blob: r.blob, url: URL.createObjectURL(r.blob), reframed: v.reframed, texts: v.texts, seconds: r.seconds });
         setDone([...out]);
       }
       toast(`${out.length} Formate fertig`, 'ok');
     } catch (e: any) {
       if (e?.name === 'AbortError') toast(`Abgebrochen – ${out.length} Format(e) fertig`);
-      else toast('Format-Fabrik: ' + String(e?.message ?? e), 'error');
+      else { toast('Format-Fabrik: ' + String(e?.message ?? e), 'error'); addLog({ project: project.name, kind: 'format', ok: false, error: String(e?.message ?? e) }); }
     } finally {
       wake?.release?.().catch?.(() => {});
       setBusy(null); onBusy(false); requestStill();

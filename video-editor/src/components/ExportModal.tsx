@@ -16,6 +16,9 @@ import { ASPECTS } from '../types';
 import { normalizeLoudness } from '../audio/mixActions';
 import { STEMS, renderStem, stemHasAudio } from '../export/stems';
 import FormatFactory from './export/FormatFactory';
+import ExportQueue from './export/ExportQueue';
+import ExportLog from './export/ExportLog';
+import { addLog, estimateBytes, proresBitrate, PRORES_PROFILES, type BitrateMode, type ProResProfile } from '../export/exportCenter';
 
 const RESOLUTIONS = [
   { short: 720, label: '720p' },
@@ -38,8 +41,11 @@ export function autoBitrate(W: number, H: number, fps: number) {
 
 export default function ExportModal({ onClose }: { onClose: () => void }) {
   const project = useProject((s) => s.project)!;
-  const [caps, setCaps] = useState<{ video: boolean; videoCodec?: string; audio: boolean; hevc?: boolean; fps120?: boolean; uhd?: boolean } | null>(null);
-  const [codec, setCodec] = useState<'h264' | 'hevc'>('h264');
+  const [caps, setCaps] = useState<{ video: boolean; videoCodec?: string; audio: boolean; hevc?: boolean; fps120?: boolean; uhd?: boolean; cbr?: boolean } | null>(null);
+  const [codec, setCodec] = useState<'h264' | 'hevc' | 'prores'>('h264');
+  const [mode, setMode] = useState<BitrateMode>('variable');
+  const [prores, setProres] = useState<ProResProfile>(1);
+  const [logV, setLogV] = useState(0);
   const range = exportRange();
   const [onlyRange, setOnlyRange] = useState(!!range);
   const [stemBusy, setStemBusy] = useState<string | null>(null);
@@ -72,6 +78,10 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   const abort = useRef<AbortController | null>(null);
   const started = useRef(0);
   const dur = projectDuration(project.data);
+  const len = onlyRange && range ? range.to - range.from : dur;
+  const vBitrate = codec === 'prores' ? proresBitrate(W, H, fps, prores) : codec === 'hevc' && q !== 'manual' ? bitrate * 0.6 : bitrate;
+  const estimate = estimateBytes({ codec, bitrate: vBitrate, W, H, fps, seconds: len, prores });
+  const ext = codec === 'prores' ? 'mov' : 'mp4', mime = codec === 'prores' ? 'video/quicktime' : 'video/mp4';
 
   useEffect(() => { pause(); detectCapabilities().then(setCaps); }, []);
   useEffect(() => () => { if (result) URL.revokeObjectURL(result.url); }, [result]);
@@ -92,19 +102,21 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
     try { wake = await (navigator as any).wakeLock?.request('screen'); } catch {}
     try {
       const r = await exportProject(project, {
-        bitrate: codec === 'hevc' && q !== 'manual' ? bitrate * 0.6 : bitrate, short: res, fps, codec,
+        bitrate: vBitrate, short: res, fps, codec, bitrateMode: mode, prores,
         range: onlyRange && range ? range : undefined,
         signal: abort.current.signal,
         forceFFmpeg: forceFF,
         onProgress: (p, label) => setProgress({ p, label }),
       });
       const safe = project.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim() || 'video';
-      writeFile(`exports/${safe}.mp4`, r.blob).catch(() => {});
+      writeFile(`exports/${safe}.${ext}`, r.blob).catch(() => {});
+      addLog({ project: project.name, kind: 'einzeln', ok: true, W, H, fps, codec, mode, bitrate: vBitrate, seconds: r.seconds, duration: len, bytes: r.blob.size, estimate, method: r.method, file: `exports/${safe}.${ext}` });
+      setLogV((v) => v + 1);
       if (r.thumb) await db.projects.update(project.id, { thumb: r.thumb }).catch(() => {});
       setResult({ ...r, url: URL.createObjectURL(r.blob) });
     } catch (e: any) {
       if (e?.name === 'AbortError') toast('Export abgebrochen');
-      else { console.error(e); setErr(String(e?.message || e)); }
+      else { console.error(e); setErr(String(e?.message || e)); addLog({ project: project.name, kind: 'einzeln', ok: false, error: String(e?.message || e) }); setLogV((v) => v + 1); }
     } finally {
       wake?.release?.().catch?.(() => {});
       setProgress(null);
@@ -112,10 +124,10 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const fileName = `${project.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim() || 'video'}.mp4`;
+  const fileName = `${project.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim() || 'video'}.${result?.blob.type === 'video/quicktime' ? 'mov' : 'mp4'}`;
   const share = async () => {
     if (!result) return;
-    const file = new File([result.blob], fileName, { type: 'video/mp4' });
+    const file = new File([result.blob], fileName, { type: result.blob.type || 'video/mp4' });
     try {
       if ((navigator as any).canShare?.({ files: [file] })) await navigator.share({ files: [file], title: project.name });
       else download();
@@ -133,7 +145,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="📤 Video exportieren" onClose={progress || factoryBusy ? undefined : onClose} wide>
       <div className="flex flex-col gap-4">
-        <div className="text-sm text-slate-300">{W} × {H} · {fps} fps · {((codec === 'hevc' && q !== 'manual' ? 0.6 : 1) * bitrate / 1e6).toFixed(1)} Mbit/s · {codec === 'hevc' ? 'HEVC' : 'H.264'} + AAC · MP4 · Länge {fmtTime(onlyRange && range ? range.to - range.from : dur, true)}</div>
+        <div className="text-sm text-slate-300">{W} × {H} · {fps} fps · {(vBitrate / 1e6).toFixed(1)} Mbit/s{codec === 'prores' ? '' : mode === 'constant' ? ' konstant' : ' variabel'} · {codec === 'prores' ? `ProRes ${PRORES_PROFILES[prores].label} + PCM · MOV` : `${codec === 'hevc' ? 'HEVC' : 'H.264'} + AAC · MP4`} · Länge {fmtTime(len, true)}</div>
         {!progress && !result && (
           <details className="rounded-xl bg-ink-900 px-3 py-2" data-testid="export-format">
             <summary className="text-sm cursor-pointer">Format: <b>{formatLabel(project.data.width, project.data.height)}</b> <span className="text-slate-400 text-xs">– hier noch ändern</span></summary>
@@ -184,12 +196,32 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
             <div className="flex flex-wrap gap-1.5">
               <button className={codec === 'h264' ? 'opt-on' : 'opt'} onClick={() => setCodec('h264')} data-testid="codec-h264">MP4 · H.264 (empfohlen)</button>
               <button className={codec === 'hevc' ? 'opt-on' : 'opt'} disabled={!caps?.hevc} onClick={() => setCodec('hevc')} data-testid="codec-hevc">MP4 · HEVC (kleiner){caps && !caps.hevc ? ' – nicht verfügbar' : ''}</button>
+              <button className={codec === 'prores' ? 'opt-on' : 'opt'} onClick={() => setCodec('prores')} data-testid="codec-prores">MOV · ProRes (sehr langsam)</button>
             </div>
-            <p className="text-[11px] text-slate-500">MOV und ProRes kann ein Browser nicht erzeugen. MP4 öffnet sich überall (Fotos, TikTok, Instagram, YouTube, Schnittprogramme am PC).</p>
+            {codec === 'prores' ? (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {PRORES_PROFILES.map((p) => <button key={p.id} className={prores === p.id ? 'opt-on !min-h-[34px] !text-xs' : 'opt !min-h-[34px] !text-xs'} onClick={() => setProres(p.id)} data-testid={`prores-${p.id}`}>ProRes {p.label}</button>)}
+                </div>
+                <p className="text-[11px] text-warn">ProRes ist für die Weiterbearbeitung am Mac/PC (Final Cut, Premiere, DaVinci) gedacht, nicht für TikTok. Es wird ohne Hardware im Browser berechnet: viele Male langsamer als MP4, und die Dateien sind sehr groß. Am besten für kurze Clips (bis ca. 1 Minute) und mit Netzteil.</p>
+              </>
+            ) : <p className="text-[11px] text-slate-500">MP4 öffnet sich überall (Fotos, TikTok, Instagram, YouTube, Schnittprogramme am PC).</p>}
             <div className="label">Qualität (Bitrate)</div>
             <div className="flex flex-wrap gap-1.5">
               {QUALITIES.map((x) => <button key={x.id} className={q === x.id ? 'opt-on' : 'opt'} onClick={() => setQ(x.id)} data-testid={`q-${x.id}`}>{x.label}</button>)}
             </div>
+            {codec !== 'prores' && (
+              <>
+                <div className="label">Bitrate</div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button className={mode === 'variable' ? 'opt-on' : 'opt'} onClick={() => setMode('variable')} data-testid="brmode-variable">Variabel (VBR, empfohlen)</button>
+                  <button className={mode === 'constant' ? 'opt-on' : 'opt'} onClick={() => setMode('constant')} data-testid="brmode-constant">Konstant (CBR)</button>
+                </div>
+                <p className="text-[11px] text-slate-500">{mode === 'constant'
+                  ? (caps?.cbr === false ? 'Dieses Gerät kann mit Hardware nur variabel kodieren – der Export nutzt dann variabel und vermerkt das im Ergebnis.' : 'Konstant: gleichmäßige Datenrate über das ganze Video – planbare Dateigröße, ruhige Stellen bekommen gleich viele Daten wie bewegte.')
+                  : 'Variabel: bewegte Stellen bekommen mehr Daten, ruhige weniger – meist kleinere Datei bei gleicher Qualität.'}</p>
+              </>
+            )}
             {q === 'manual' && (
               <label className="flex items-center gap-3 text-sm"><input type="range" min={2} max={80} step={1} value={manual} onChange={(e) => setManual(+e.target.value)} className="flex-1" data-testid="bitrate" /> {manual} Mbit/s</label>
             )}
@@ -200,13 +232,17 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
             <button className="opt !min-h-[36px] !text-xs self-start" data-testid="profile-save" onClick={() => {
               const name = prompt('Name für dieses Profil', 'Mein Export');
               if (!name) return;
-              const list = saveCustomProfile({ label: name, hint: `${res}p · ${fps} fps · ${codec === 'hevc' ? 'HEVC' : 'H.264'}`, aspect: null, short: res, fps, q: q === 'manual' ? 'high' : (q as 'std' | 'high' | 'max'), codec });
+              const list = saveCustomProfile({ label: name, hint: `${res}p · ${fps} fps · ${codec === 'hevc' ? 'HEVC' : 'H.264'}`, aspect: null, short: res, fps, q: q === 'manual' ? 'high' : (q as 'std' | 'high' | 'max'), codec: codec === 'prores' ? 'h264' : codec });
               setMine(list); setProfile(list[list.length - 1]); rememberProfile(list[list.length - 1].id); toast(`Profil „${name}“ gespeichert`, 'ok');
             }}>＋ Als eigenes Profil speichern</button>
             </>)}
+            <div className="text-sm text-slate-300" data-testid="export-estimate" data-bytes={estimate}>Geschätzte Größe: <b>{codec === 'prores' ? 'ca.' : 'bis ca.'} {fmtBytes(estimate)}</b>{codec !== 'prores' ? <span className="text-slate-500 text-xs"> (ruhige Videos werden oft deutlich kleiner – der Browser füllt auch bei „konstant“ nicht künstlich auf)</span> : null}</div>
             <button className="btn-primary !py-4 !text-lg" onClick={run} disabled={dur <= 0 || !caps || factoryBusy} data-testid="export-start">Export starten</button>
             <p className="text-xs text-slate-500">Tipp: Während des Exports die App im Vordergrund lassen und das iPad nicht sperren.</p>
-            <FormatFactory short={res} fps={fps} codec={codec} onBusy={setFactoryBusy} onPreview={onClose}
+            <ExportQueue short={res} fps={fps} codec={codec} bitrateMode={mode} prores={prores} onBusy={setFactoryBusy} onLogged={() => setLogV((v) => v + 1)}
+              bitrateFor={(w, h) => (q === 'manual' ? manual * 1e6 : autoBitrate(w, h, fps) * QUALITIES.find((x) => x.id === q)!.factor)} />
+            <ExportLog version={logV} />
+            <FormatFactory short={res} fps={fps} codec={codec === 'prores' ? 'h264' : codec} bitrateMode={mode} onBusy={setFactoryBusy} onPreview={() => { setLogV((v) => v + 1); onClose(); }}
               bitrateFor={(w, h) => (q === 'manual' ? manual * 1e6 : autoBitrate(w, h, fps) * QUALITIES.find((x) => x.id === q)!.factor)} />
             <div className="flex flex-col gap-1.5 border-t border-ink-700 pt-3" data-testid="stems">
               <span className="text-xs text-slate-400">Nur Ton exportieren (WAV, unkomprimiert)</span>
@@ -244,11 +280,13 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
         )}
         {err && <div className="text-sm text-hot">Fehler: {err}</div>}
         {result && (
-          <div className="flex flex-col sm:flex-row gap-4" data-testid="export-done">
-            <video src={result.url} controls playsInline className="w-48 bg-black rounded-lg self-center" style={{ aspectRatio: `${W}/${H}` }} />
+          <div className="flex flex-col sm:flex-row gap-4" data-testid="export-done" data-url={result.url}>
+            {result.blob.type === 'video/quicktime'
+              ? <div className="w-48 self-center rounded-lg bg-ink-900 p-3 text-xs text-slate-400">ProRes-Dateien kann der Browser nicht abspielen – am Mac/PC in Final Cut, Premiere oder DaVinci öffnen.</div>
+              : <video src={result.url} controls playsInline className="w-48 bg-black rounded-lg self-center" style={{ aspectRatio: `${W}/${H}` }} />}
             <div className="flex flex-col gap-2 flex-1">
               <div className="text-sm text-ok font-semibold">✓ Fertig in {fmtTime(result.seconds)}</div>
-              <div className="text-xs text-slate-400">{fmtBytes(result.blob.size)} · {result.method}</div>
+              <div className="text-xs text-slate-400" data-testid="export-size">{fmtBytes(result.blob.size)} (geschätzt {fmtBytes(estimate)}) · {result.method}</div>
               <button className="btn-primary !py-3" onClick={share}>📲 Teilen / In Fotos sichern</button>
               <button className="btn !py-3" onClick={download}>⬇️ Herunterladen (Dateien-App)</button>
               <button className="btn !py-3" data-testid="export-plan" onClick={() => {

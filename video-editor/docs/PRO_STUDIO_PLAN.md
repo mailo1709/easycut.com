@@ -167,6 +167,17 @@ Jeder Schritt ist eine eigene Etappe: Build, Unit-Tests, Browser-Test auf Handy 
     - Die Bewegungsunschärfe gilt für Video-, Bild- und Sticker-Clips mit Keyframes. Sie gilt nicht für Texte und nicht für Bewegung im Video selbst (z. B. eine schwenkende Kamera).
     - Die Keyframe-Zwischenablage gilt nur in der laufenden Sitzung.
     - Der Kompressor zeigt keine eigene Pegelreduktion an; die Kennlinie zeigt die Einstellung.
+- **F5 (Export-Center) erledigt.**
+  - **Bitrate variabel oder konstant:** Wählbar unter „Einstellungen anpassen“. Kann das Gerät „konstant“ nicht, nutzt die App „variabel“ und schreibt das ins Ergebnis.
+  - **Geschätzte Größe** steht vor dem Start, die echte Größe nach dem Export.
+  - **Warteschlange:** Mehrere Projekte werden nacheinander mit denselben Einstellungen exportiert, jedes in seinem Seitenverhältnis. Ein Fehler stoppt die übrigen nicht. Die Dateien landen auch im Ordner „exports“.
+  - **Protokoll:** Die letzten 50 Exporte (einzeln, Format-Fabrik, Warteschlange, auch Fehler) mit Einstellungen, Größe, Schätzung und Dauer. Es lässt sich als CSV herunterladen.
+  - **ProRes (MOV)** in Proxy, LT, 422 und HQ, mit 10-bit-4:2:2-Farben und unkomprimiertem Ton (PCM). Es wird offline mit dem schon vorhandenen ffmpeg.wasm aus verlustfreien Einzelbildern berechnet. Eine neue Abhängigkeit kommt nicht dazu.
+  - Ehrliche Grenzen:
+    - ProRes läuft ohne Hardware und ist deshalb sehr langsam. Die Dateien sind sehr groß; der Browser-Speicher reicht für kurze Clips (etwa bis 1 Minute). ProRes ist für Final Cut, Premiere oder DaVinci gedacht, nicht zum Hochladen. Der Browser kann ProRes nicht selbst abspielen.
+    - Die Größenschätzung ist eine Obergrenze. Ruhige Videos werden deutlich kleiner (im Test 16 statt geschätzt 50 MB), weil die Browser-Encoder auch bei „konstant“ nicht künstlich auffüllen.
+    - Die Warteschlange läuft nur, solange die App offen und im Vordergrund ist.
+    - Das Protokoll liegt nur in diesem Browser auf diesem Gerät.
 
 ---
 
