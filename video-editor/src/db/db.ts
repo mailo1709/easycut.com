@@ -9,7 +9,7 @@ export interface PackRow { id: string; name: string; importedAt: number; count: 
 export interface PeaksRow { id: string; peaks: number[] }
 export interface SettingRow { key: string; value: unknown }
 /** „Meine Sachen“: eigene Animationen, Presets und Vorlagen (Sequenzen/ganze Projekte) */
-export interface UserItemRow { id: string; kind: 'animation' | 'preset' | 'template'; name: string; createdAt: number; data: any }
+export interface UserItemRow { id: string; kind: 'animation' | 'preset' | 'template' | 'textstyle'; name: string; createdAt: number; data: any }
 /** Download-Center: ein Eintrag pro Datei in der Warteschlange */
 export interface DlItemRow {
   key: string; // z. B. "pixabay:v:123" – verhindert doppelte Downloads

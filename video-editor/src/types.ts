@@ -116,7 +116,22 @@ export interface TextStyle {
   /** Dauer-Animation (Lauftext, Pulsieren …) und ihr Tempo (1 = normal) */
   loop?: TextLoop;
   loopSpeed?: number;
+  /** Laufweite in px (bei 1080 Breite), Zeilenabstand als Faktor der Schriftgröße (Standard 1,18) */
+  letterSpacing?: number;
+  lineHeight?: number;
+  /** Farbverlauf statt einfarbig (Winkel in Grad, 0 = links → rechts) */
+  gradient?: { on: boolean; from: string; to: string; angle: number };
+  /** Leuchten um die Buchstaben */
+  glow?: { color: string; size: number };
+  /** Grafik-Element: Bauchbinden-Balken, Unterstrich, Sprechblase, Pfeil */
+  deco?: TextDeco;
+  decoColor?: string;
+  arrowDir?: 'left' | 'right' | 'up' | 'down';
+  /** Animations-Feinheiten: Stärke der Bewegung (1 = normal), eigene Dauer fürs Ausblenden */
+  animStrength?: number;
+  animOutDuration?: number;
 }
+export type TextDeco = 'none' | 'bar' | 'underline' | 'callout' | 'arrow';
 
 /** Transformation eines visuellen Clips (Mitte x/y normiert, Größe 1 = bildfüllend) */
 export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }

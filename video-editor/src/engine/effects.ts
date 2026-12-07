@@ -224,11 +224,15 @@ function bounceOut(x: number) {
   return n1 * (x -= 2.625 / d1) * x + 0.984375;
 }
 
-export function textAnimState(animIn: TextAnim, animOut: TextAnim, dur: number, local: number, total: number, loop?: TextLoop, loopSpeed = 1): AnimState {
+export function textAnimState(animIn: TextAnim, animOut: TextAnim, dur: number, local: number, total: number, loop?: TextLoop, loopSpeed = 1, o: { strength?: number; outDur?: number } = {}): AnimState {
   const d = Math.max(0.05, Math.min(dur, total / 2));
+  const dOut = Math.max(0.05, Math.min(o.outDur ?? dur, total / 2));
   let s: AnimState = { opacity: 1, scale: 1, dx: 0, dy: 0, chars: 1, rot: 0, words: 1 };
   if (local < d && animIn !== 'none') s = animAt(animIn, local / d);
-  else if (local > total - d && animOut !== 'none') s = animAt(animOut, (total - local) / d);
+  else if (local > total - dOut && animOut !== 'none') s = animAt(animOut, (total - local) / dOut);
+  // Stärke: Weg, Drehung und Größenänderung der Ein-/Ausblendung verstärken oder abschwächen
+  const k = o.strength ?? 1;
+  if (k !== 1) { s.dx *= k; s.dy *= k; s.rot *= k; s.scale = Math.max(0.01, 1 + (s.scale - 1) * k); }
   if (loop && loop !== 'none' && loop !== 'marquee') {
     const t = local * loopSpeed;
     switch (loop) {
