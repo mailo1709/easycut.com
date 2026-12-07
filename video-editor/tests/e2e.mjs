@@ -1457,7 +1457,7 @@ try {
       // Neuer Text ist schon ausgewählt (nochmal antippen = Doppeltipp → Schnell-Eingabe)
       if (!(await page.locator('[data-testid=tool-clip-text]').isVisible()) && !(await page.locator('[data-testid=tool-all]').isVisible())) await selectClip(tSel);
       if (await page.locator('[data-testid=text-quick]').isVisible()) await page.click('[data-testid=text-quick-done]');
-      await tool('clip-text');
+      await tool('clip-textstyle');
       await page.waitForSelector('[data-testid=text-fine]');
       await page.locator('[data-testid=text-ls]').fill('30');
       await page.locator('[data-testid=text-lh]').fill('1.8');
@@ -1492,7 +1492,7 @@ try {
       const dS = dif(pS2, pS0);
       dS > 0.2 ? ok(`Animationsstärke wirkt in der Vorschau (Δ ${dS.toFixed(2)})`) : fail('Stärke ohne Wirkung ' + dS);
       // Als Vorlage speichern, als Datei exportieren, wieder importieren
-      await tool('clip-text');
+      await tool('clip-textstyle');
       await page.fill('[data-testid=text-tpl-name]', 'T1 Pfeil');
       await page.click('[data-testid=text-tpl-save]');
       const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('[data-testid=text-tpl-export]')]);
