@@ -236,7 +236,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
               setMine(list); setProfile(list[list.length - 1]); rememberProfile(list[list.length - 1].id); toast(`Profil „${name}“ gespeichert`, 'ok');
             }}>＋ Als eigenes Profil speichern</button>
             </>)}
-            <div className="text-sm text-slate-300" data-testid="export-estimate" data-bytes={estimate}>Geschätzte Größe: <b>ca. {fmtBytes(estimate)}</b>{codec !== 'prores' && mode === 'variable' ? <span className="text-slate-500 text-xs"> (variabel: oft etwas weniger)</span> : null}</div>
+            <div className="text-sm text-slate-300" data-testid="export-estimate" data-bytes={estimate}>Geschätzte Größe: <b>{codec === 'prores' ? 'ca.' : 'bis ca.'} {fmtBytes(estimate)}</b>{codec !== 'prores' ? <span className="text-slate-500 text-xs"> (ruhige Videos werden oft deutlich kleiner – der Browser füllt auch bei „konstant“ nicht künstlich auf)</span> : null}</div>
             <button className="btn-primary !py-4 !text-lg" onClick={run} disabled={dur <= 0 || !caps || factoryBusy} data-testid="export-start">Export starten</button>
             <p className="text-xs text-slate-500">Tipp: Während des Exports die App im Vordergrund lassen und das iPad nicht sperren.</p>
             <ExportQueue short={res} fps={fps} codec={codec} bitrateMode={mode} prores={prores} onBusy={setFactoryBusy} onLogged={() => setLogV((v) => v + 1)}

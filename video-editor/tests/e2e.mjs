@@ -2305,7 +2305,7 @@ try {
     {
       const sizeTxt = await page.locator('[data-testid=export-size]').innerText();
       const real = Buffer.from(b64, 'base64').length, ratio = real / estBytes;
-      ratio > 0.25 && ratio < 1.6 ? ok(`Größenschätzung ${(estBytes / 1e6).toFixed(1)} MB, echt ${(real / 1e6).toFixed(1)} MB (×${ratio.toFixed(2)})`) : fail(`Größenschätzung ${estBytes} vs ${real}`);
+      ratio > 0.25 && ratio < 1.6 ? ok(`Größenschätzung bis ca. ${(estBytes / 1e6).toFixed(1)} MB, echt ${(real / 1e6).toFixed(1)} MB (×${ratio.toFixed(2)})`) : fail(`Größenschätzung ${estBytes} vs ${real}`);
       /CBR|konstant nicht unterstützt/.test(sizeTxt) ? ok('Konstante Bitrate gewählt: ' + (sizeTxt.match(/\(([^)]*(CBR|konstant)[^)]*)\)/)?.[1] ?? sizeTxt)) : fail('Bitraten-Modus fehlt im Ergebnis: ' + sizeTxt);
     }
     // Lautheit im fertigen Video (ffmpeg ebur128) – muss zur Angleichung im Mischpult passen
@@ -2342,6 +2342,7 @@ try {
     await page.waitForFunction(() => !document.querySelector('[data-testid=planner]'));
     // F5: ProRes (MOV) für einen kurzen Bereich (In 0 s / Out 1 s), geprüft mit ffprobe
     {
+      await closePanel();
       await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
       await page.keyboard.press('Home');
       await page.click('[data-testid=set-in]');
