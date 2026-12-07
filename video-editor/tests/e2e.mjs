@@ -1513,9 +1513,12 @@ try {
       // Importiert-Vorlage löschen
       await openPanel('text');
       const nm = await page.locator('[data-testid=text-mine]').count();
-      await page.locator('[data-testid=text-mine-del]').last().click();
-      await page.waitForFunction((n) => document.querySelectorAll('[data-testid=text-mine]').length < n, nm);
-      ok('Eigene Text-Vorlage gelöscht');
+      const delBtn = page.locator('[data-testid=text-mine-del]').last();
+      await delBtn.scrollIntoViewIfNeeded();
+      console.log('   [t1] vor Löschen', nm, await delBtn.boundingBox(), await page.evaluate(() => { const b = [...document.querySelectorAll('[data-testid=text-mine-del]')].pop().getBoundingClientRect(); const e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return e?.outerHTML.slice(0, 120); }));
+      await delBtn.click();
+      const gone = await page.waitForFunction((n) => document.querySelectorAll('[data-testid=text-mine]').length < n, nm, { timeout: 5000 }).then(() => true, () => false);
+      gone ? ok('Eigene Text-Vorlage gelöscht') : fail('Löschen: ' + (await page.locator('[data-testid=text-mine]').count()));
       await closePanel(); if (await page.locator('[data-testid=tool-back]').isVisible()) await page.locator('[data-testid=tool-back]').click();
       pageErrors.length === t1Err ? ok('Text-Studio ohne Fehler') : fail('Fehler: ' + pageErrors.slice(t1Err).join(' | '));
     }
