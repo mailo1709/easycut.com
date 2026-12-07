@@ -45,6 +45,9 @@ class easyCutDB extends Dexie {
   embeds!: Table<{ assetId: string; v: number[]; model: string; at: number }, string>;
   /** Creator-Workspace: Ideen, Aufgaben, Einnahmen, Kooperationen (nur auf dem Gerät) */
   work!: Table<import('../workspace/workspaceCore').WorkItem, string>;
+  /** Statistik per Import (C2): eigene Export-Dateien */
+  stats!: Table<import('../stats/statsCore').StatRow, string>;
+  statImports!: Table<import('../stats/statsCore').StatImport, string>;
   memory!: Table<{ id: string; stats?: import('../ai/memory').Stats; at: number; enabled?: boolean; removed?: Record<string, string[]> }, string>;
   constructor() {
     super('seacut');
@@ -83,6 +86,8 @@ class easyCutDB extends Dexie {
     this.version(9).stores({ memory: 'id' });
     // v10: Creator-Workspace (C1)
     this.version(10).stores({ work: 'id, kind, createdAt' });
+    // v11: Statistik per Import (C2)
+    this.version(11).stores({ stats: 'id, platform, kind, date, importId', statImports: 'id, at' });
   }
 }
 

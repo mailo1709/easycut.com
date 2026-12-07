@@ -2610,6 +2610,74 @@ try {
     const dls = await page.locator('[data-testid=ws-deadline]').evaluateAll((els) => els.map((e) => [+e.dataset.days, e.innerText.replace(/\s+/g, ' ')]));
     dls.length === 3 && dls[0][0] === 1 && /Voice-over/.test(dls[0][1]) && dls[1][0] === 5 && /Sonnencreme/.test(dls[1][1]) && dls[2][0] === 35 ? ok('Fristen: Aufgabe (morgen), Abgabe (in 5 Tagen), Zahlungsziel (in 35 Tagen) sortiert') : fail('Fristen ' + JSON.stringify(dls));
     await page.screenshot({ path: out + `${DEVICE}-workspace.png` });
+    // C2: Statistik per Import (CSV + Excel), Dashboard, Auswertung
+    {
+      await page.click('[data-testid=ws-tab-statistik]');
+      await page.waitForSelector('[data-testid=stat-howto]');
+      const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+      const dAt = (back) => new Date(day0.getTime() - back * 86400000);
+      const EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      // TikTok-ähnlich: 42 Tage, Datum ohne Jahr, Summenzeile am Ende
+      let tk = 'Date,Video Views,Profile Views,Likes,Comments,Shares\n';
+      let sum28 = 0, sumPrev = 0;
+      for (let i = 41; i >= 0; i--) { const v = 1000 + (41 - i) * 20; if (i < 28) sum28 += v; else if (i < 56) sumPrev += v; tk += `${EN[dAt(i).getMonth()]} ${dAt(i).getDate()},${v},${Math.round(v / 25)},${Math.round(v / 12)},${Math.round(v / 200)},${Math.round(v / 300)}\n`; }
+      tk += 'Total,0,0,0,0,0\n';
+      await page.setInputFiles('[data-testid=stat-input]', { name: 'tiktok_overview.csv', mimeType: 'text/csv', buffer: Buffer.from(tk) });
+      await page.waitForSelector('[data-testid=stat-map]');
+      const sum1 = await page.locator('[data-testid=stat-map-summary]').innerText();
+      const plOn = await page.locator('[data-testid=stat-map-pl-tiktok]').getAttribute('class');
+      /42 Tage erkannt, 1 Zeilen übersprungen/.test(sum1) && /opt-on/.test(plOn) ? ok('TikTok-Export erkannt: 42 Tage (Datum ohne Jahr), Summenzeile übersprungen') : fail('Zuordnung ' + sum1);
+      await page.click('[data-testid=stat-map-go]');
+      await page.waitForSelector('[data-testid=stat-total-tiktok]');
+      const tv = await page.locator('[data-testid=stat-total-tiktok]').getAttribute('data-value');
+      const tch = +(await page.locator('[data-testid=stat-total-tiktok]').getAttribute('data-change'));
+      +tv === sum28 && Math.abs(tch - (sum28 - sumPrev) / sumPrev) < 1e-6 ? ok(`Aufrufe 28 Tage: ${(+tv).toLocaleString('de-DE')} (▲ ${Math.round(tch * 100)} % ggü. den 28 Tagen davor, dort 14 Tage Daten)`) : fail('Summe ' + JSON.stringify({ tv, sum28, tch }));
+      // YouTube als Excel-Datei (mit Vorspann-Zeile)
+      const { zipSync, strToU8 } = await import('fflate');
+      const cells = [['Kanal-Export'], ['Datum', 'Aufrufe', 'Wiedergabezeit (Stunden)', 'Abonnenten']];
+      for (let i = 27; i >= 0; i--) cells.push([`${dAt(i).getFullYear()}-${String(dAt(i).getMonth() + 1).padStart(2, '0')}-${String(dAt(i).getDate()).padStart(2, '0')}`, String(300 + i), (i / 10).toFixed(1), String(i % 3)]);
+      const colL = (j) => String.fromCharCode(65 + j);
+      const sheet = '<worksheet><sheetData>' + cells.map((r, i) => `<row r="${i + 1}">` + r.map((c, j) => isNaN(+c) || c.includes('-') ? `<c r="${colL(j)}${i + 1}" t="inlineStr"><is><t>${c}</t></is></c>` : `<c r="${colL(j)}${i + 1}"><v>${c}</v></c>`).join('') + '</row>').join('') + '</sheetData></worksheet>';
+      const xlsx = zipSync({ 'xl/workbook.xml': strToU8('<workbook><sheets><sheet name="Diagrammdaten" sheetId="1" r:id="rId1"/></sheets></workbook>'), 'xl/_rels/workbook.xml.rels': strToU8('<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>'), 'xl/worksheets/sheet1.xml': strToU8(sheet) });
+      await page.setInputFiles('[data-testid=stat-input]', { name: 'YouTube Analytics.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(xlsx) });
+      await page.waitForSelector('[data-testid=stat-map]');
+      const sum2 = await page.locator('[data-testid=stat-map-summary]').innerText();
+      await page.click('[data-testid=stat-map-go]');
+      await page.waitForSelector('[data-testid=stat-total-youtube]');
+      const yv = +(await page.locator('[data-testid=stat-total-youtube]').getAttribute('data-value'));
+      /28 Tage erkannt/.test(sum2) && yv === Array.from({ length: 28 }, (_, i) => 300 + i).reduce((a, b) => a + b, 0) ? ok(`YouTube-Excel-Datei (XLSX) importiert: ${sum2}, ${yv} Aufrufe`) : fail('XLSX ' + JSON.stringify({ sum2, yv }));
+      // Instagram-Beiträge
+      let ig = 'Permalink;Beschreibung;Veröffentlichungszeit;Aufrufe;Likes;Kommentare;Geteilt;Gespeichert\n';
+      [['Kabinen-Tour', 9000], ['Buffet', 1200], ['Sonnenuntergang', 1500], ['Hafen', 1100], ['Pool', 1300], ['Show', 1000]].forEach(([t, v], k) => { const d = dAt(k * 3); ig += `https://instagram.com/p/x${k};${t};${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()} 18:00;${v};${Math.round(v / 10)};${k};${k * 2};${k}\n`; });
+      await page.setInputFiles('[data-testid=stat-input]', { name: 'instagram_beitraege.csv', mimeType: 'text/csv', buffer: Buffer.from(ig) });
+      await page.waitForSelector('[data-testid=stat-map]');
+      const kindPost = await page.locator('[data-testid=stat-map-kind-post]').getAttribute('class');
+      await page.click('[data-testid=stat-map-go]');
+      await page.waitForSelector('[data-testid=stat-post]');
+      const firstPost = await page.locator('[data-testid=stat-post]').first().innerText();
+      /opt-on/.test(kindPost) && /Kabinen-Tour/.test(firstPost) && (await page.locator('[data-testid=stat-post]').count()) === 6 ? ok('Instagram-Beiträge importiert, Top-Beitrag oben') : fail('Beiträge ' + firstPost);
+      // Diagramm: drei Linien, Tooltip beim Berühren, Tabellenansicht
+      const lines = await page.locator('[data-testid^=stat-line-]').count();
+      const cb = await page.locator('[data-testid=stat-chart] svg').boundingBox();
+      await page.mouse.move(cb.x + cb.width * 0.6, cb.y + cb.height / 2);
+      const tip = await page.locator('[data-testid=stat-tooltip]').innerText().catch(() => '');
+      lines === 2 && /TikTok/.test(tip) && /YouTube/.test(tip) ? ok(`Diagramm: ${lines} Linien (Beiträge haben keine Tageswerte), Tooltip: ${tip.replace(/\s+/g, ' ')}`) : fail('Diagramm ' + JSON.stringify({ lines, tip }));
+      await page.click('[data-testid=stat-table-toggle]');
+      const trs = await page.locator('[data-testid=stat-daytable] tbody tr').count();
+      trs === 28 ? ok('Tabellenansicht: 28 Tage') : fail('Tabelle ' + trs);
+      await page.click('[data-testid=stat-table-toggle]');
+      const ins = await page.locator('[data-testid=stat-insight]').evaluateAll((els) => els.map((e) => e.dataset.id + ':' + e.innerText.replace(/\s+/g, ' ')));
+      ins.some((x) => /^trend:.*steigend/.test(x)) && ins.some((x) => /^top:.*Kabinen-Tour/.test(x)) && ins.some((x) => /^eng:/.test(x)) ? ok(`Auswertung: ${ins.length} Hinweise (Trend steigend, Top-Beitrag, Interaktionsrate), jeweils mit Datengrundlage`) : fail('Auswertung ' + JSON.stringify(ins));
+      await page.locator('[data-testid=stat-metric]').selectOption('likes');
+      const lv = +(await page.locator('[data-testid=stat-total-tiktok]').getAttribute('data-value'));
+      lv > 0 && lv < sum28 ? ok('Kennzahl gewechselt: Likes') : fail('Likes ' + lv);
+      await page.screenshot({ path: out + `${DEVICE}-statistik.png` });
+      // Import löschen → YouTube-Zahlen weg
+      await page.click('[data-testid=stat-imports] summary');
+      await page.locator('[data-testid=stat-import-row]', { hasText: 'YouTube' }).locator('[data-testid=stat-import-del]').click();
+      await page.waitForFunction(() => !document.querySelector('[data-testid=stat-total-youtube]'));
+      ok('Import gelöscht: YouTube-Zahlen entfernt');
+    }
     await page.click('[data-testid=ws-close]');
     const tileTxt = await page.locator('[data-testid=home-workspace]').innerText();
     /1 Fristen/.test(tileTxt) ? ok('Startseite zeigt anstehende Fristen am Workspace-Symbol') : fail('Kachel ' + tileTxt);
