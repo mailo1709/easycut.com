@@ -34,6 +34,7 @@ function getWorker() {
       pending.clear();
       worker?.terminate();
       worker = null;
+      writesOk = Promise.resolve(false);
     };
     worker.onerror = (e) => { e.preventDefault?.(); fail(e.message || 'Worker-Fehler'); };
     worker.onmessageerror = () => fail('Nachricht nicht lesbar');
@@ -48,14 +49,39 @@ function callWorker(msg: any, transfer: Transferable[] = [], ms = 0): Promise<vo
     let t: ReturnType<typeof setTimeout> | undefined;
     const done = (f: () => void) => { if (t) clearTimeout(t); f(); };
     pending.set(id, { res: () => done(res), rej: (e) => done(() => rej(e)) });
-    if (ms) t = setTimeout(() => { if (pending.delete(id)) rej(new Error('Datei-Speicher antwortet nicht')); }, ms);
+    if (ms) t = setTimeout(() => { if (pending.delete(id)) { writesOk = Promise.resolve(false); rej(new Error('Datei-Speicher antwortet nicht')); } }, ms);
     getWorker().postMessage({ ...msg, id }, transfer);
   });
 }
 
+/**
+ * Schreibt der Datei-Speicher auf diesem Gerät wirklich? Kurzer Probelauf mit Zeitlimit, einmal pro Sitzung.
+ * Auf manchen iPads antwortet der Schreib-Worker nicht – dann geht alles in die App-Datenbank (IndexedDB),
+ * statt dass Downloads und Importe ewig bei 0 % stehen. Lesen prüft ohnehin beide Orte.
+ */
+let writesOk: Promise<boolean> | null = null;
+export function opfsWritable(): Promise<boolean> {
+  return (writesOk ??= (async () => {
+    if (!(await hasOpfs())) return false;
+    try {
+      const sid = ++sidSeq;
+      await callWorker({ op: 'open', path: '.probe', sid }, [], 8000);
+      await callWorker({ op: 'chunk', sid, chunk: new Uint8Array(16).buffer }, [], 8000);
+      await callWorker({ op: 'close', sid }, [], 8000);
+      callWorker({ op: 'delete', path: '.probe' }, [], 8000).catch(() => {});
+      return true;
+    } catch (e) {
+      console.warn('Datei-Speicher schreibt nicht – Ausweich auf App-Datenbank', e);
+      return false;
+    }
+  })());
+}
+/** Nach einem Hänger mitten im Schreiben: ab jetzt die App-Datenbank nutzen */
+export function markOpfsBroken() { writesOk = Promise.resolve(false); }
+
 export async function writeFile(path: string, blob: Blob): Promise<void> {
   urlCache.delete(path);
-  if (await hasOpfs()) return callWorker({ op: 'write', path, blob });
+  if (await opfsWritable()) return callWorker({ op: 'write', path, blob });
   await db.blobs.put({ path, blob });
 }
 
@@ -99,7 +125,7 @@ export async function readFile(path: string): Promise<File | Blob> {
 
 export async function deleteFile(path: string) {
   urlCache.delete(path);
-  if (await hasOpfs()) await callWorker({ op: 'delete', path });
+  if (await opfsWritable()) await callWorker({ op: 'delete', path }, [], 20000).catch(() => {});
   await db.blobs.delete(path);
 }
 
@@ -108,9 +134,9 @@ let sidSeq = 0;
 /** Datei stückweise schreiben (Downloads, Restore) – nie komplett im Arbeitsspeicher */
 export async function openFileWriter(path: string, opts: { timeoutMs?: number } = {}): Promise<FileWriter> {
   urlCache.delete(path);
-  if (await hasOpfs()) {
+  if (await opfsWritable()) {
     const sid = ++sidSeq;
-    const ms = opts.timeoutMs ?? 0;
+    const ms = opts.timeoutMs ?? 120000;
     await callWorker({ op: 'open', path, sid }, [], ms);
     return {
       write: (chunk) => {

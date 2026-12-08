@@ -41,7 +41,7 @@ async function pickDevice(force?: string): Promise<'webgpu' | 'wasm'> {
 self.onmessage = async (e: MessageEvent) => {
   const post = (m: any) => (self as any).postMessage(m);
   if (e.data?.kind === 'stop') { stopper.interrupt(); return; }
-  const { messages, maxTokens, force } = e.data as { messages: { role: string; content: string }[]; maxTokens?: number; force?: string };
+  const { messages, maxTokens, force, vary } = e.data as { messages: { role: string; content: string }[]; maxTokens?: number; force?: string; vary?: boolean };
   stopper.reset();
   try {
     if (!gen) {
@@ -56,7 +56,7 @@ self.onmessage = async (e: MessageEvent) => {
       skip_prompt: true, skip_special_tokens: true,
       callback_function: (t: string) => { text += t; n++; post({ type: 'token', text, n, device }); },
     });
-    await gen(messages, { max_new_tokens: maxTokens ?? 160, do_sample: false, repetition_penalty: 1.1, streamer, stopping_criteria: stopper });
+    await gen(messages, { max_new_tokens: maxTokens ?? 160, ...(vary ? { do_sample: true, temperature: 0.85, top_p: 0.92 } : { do_sample: false }), repetition_penalty: 1.1, streamer, stopping_criteria: stopper });
     post({ type: 'done', text, device, secs: (performance.now() - t0) / 1000, tokens: n, stopped: stopper.interrupted });
   } catch (err: any) { post({ type: 'error', message: String(err?.message || err) }); }
 };

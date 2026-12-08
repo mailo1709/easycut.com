@@ -57,20 +57,7 @@ async function idbWriter(path: string) {
   };
 }
 
-/** Schreibt der Datei-Speicher auf diesem Gerät wirklich? Kurzer Probelauf mit Zeitlimit, einmal pro Sitzung. */
-let opfsWrites: Promise<boolean> | null = null;
-export function opfsWritable(): Promise<boolean> {
-  return (opfsWrites ??= (async () => {
-    try {
-      const { openFileWriter, deleteFile } = await import('../storage/files');
-      const w = await openFileWriter('models/.probe', { timeoutMs: 8000 });
-      await w.write(new Uint8Array(1024));
-      await w.close();
-      await deleteFile('models/.probe').catch(() => {});
-      return true;
-    } catch { return false; }
-  })());
-}
+const opfsWritable = async () => (await import('../storage/files')).opfsWritable();
 
 export async function modelResponse(url: string, cacheName = 'transformers-cache'): Promise<Response | undefined> {
   const f = await completeFile(url);
@@ -105,7 +92,7 @@ export async function downloadModelFile(url: string, onChunk: (bytes: number) =>
   } catch (e: any) {
     // Datei-Speicher hängt mitten im Download → einmal neu in den Ausweichspeicher
     if (signal?.aborted || !/Datei-Speicher/.test(String(e?.message))) throw e;
-    opfsWrites = Promise.resolve(false);
+    (await import('../storage/files')).markOpfsBroken();
     onChunk(-sent);
     await downloadTo(url, false, onChunk, signal);
   }

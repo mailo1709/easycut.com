@@ -263,3 +263,8 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
   - Szenen ohne passendes Material landen in der „Material-Liste“, das ist die Download-Empfehlung.
   - Behauptungen und Zahlen werden wie bisher als „Quelle fehlt“ markiert.
 - **Grenze:** Die Sprach-KI braucht WebGPU mit shader-f16 (iPadOS 26). Ohne sie bleibt der bisherige Weg: Skript selbst schreiben, der Rest läuft automatisch.
+
+### Robuster Speicher, Geräte-Check, „Andere Version“
+- **Speicher-Ausweich:** Beim ersten Schreiben prüft die App kurz (8 s), ob der Datei-Speicher (OPFS) antwortet. Wenn nicht, gehen Medien, Importe und KI-Modelle in die App-Datenbank (IndexedDB; Modelle in 32-MB-Teilen). Hängt der Speicher mitten im Schreiben, endet der Auftrag nach einem Zeitlimit mit Fehler, statt ewig bei 0 % zu stehen; der nächste Versuch nutzt die Datenbank. Test: `OPFS_HANG=1 node tests/models-e2e.mjs`.
+- **Geräte-Check** (Download-Center): misst Datei-Speicher, freien Platz, „dauerhaft speichern“, Internet, Grafikchip für die Sprach-KI, Video-Export und App-Installation – nur echte Messwerte.
+- **Andere Version** (Video aus einem Satz): gleicher Auftrag, die Sprach-KI würfelt eine neue Fassung (Sampling statt fester Antwort, mit Hinweis auf die vorige). Ersetzt die vorige Produktion im Projekt; ↶ holt sie zurück. Der Auftrag bleibt für die Sitzung gemerkt.

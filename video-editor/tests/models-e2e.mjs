@@ -43,11 +43,11 @@ await ctx.route('https://huggingface.co/**', (route) => {
   if (!existsSync(p)) return route.fulfill({ status: 404, body: '' });
   return route.fulfill({ status: 302, headers: { location: `http://localhost:4184/${f}`, 'access-control-allow-origin': '*' } });
 });
-// OPFS_HANG=1: Datei-Speicher antwortet bei Modelldateien nie (wie auf manchen iPads) → Ausweichspeicher muss greifen
+// OPFS_HANG=1: Datei-Speicher antwortet beim Schreiben nie (wie auf manchen iPads) → Ausweichspeicher muss greifen
 const HANG = process.env.OPFS_HANG === '1';
 if (HANG) await ctx.route(`${BASE}assets/opfs.worker*`, async (route) => {
   const real = await (await route.fetch()).text();
-  route.fulfill({ contentType: 'text/javascript', body: real + `\nconst __real = self.onmessage; self.onmessage = (e) => { if (e.data.op === 'open' && String(e.data.path).startsWith('models/')) return; return __real(e); };` });
+  route.fulfill({ contentType: 'text/javascript', body: real + `\nconst __real = self.onmessage; self.onmessage = (e) => { if (e.data.op === 'open' || e.data.op === 'write') return; return __real(e); };` });
 });
 const page = ctx.pages()[0] ?? (await ctx.newPage());
 page.on('request', (r) => { const u = r.url(); if (!isOwn(u) && !u.startsWith('blob:') && !u.startsWith('data:')) external.push(u); });
@@ -71,6 +71,12 @@ try {
   });
   if (HANG) where.idb > 100e6 && where.cached === 0 && where.opfs === 0 ? ok(`Datei-Speicher hängt → Ausweichspeicher (App-Datenbank): ${(where.idb / 1e6).toFixed(0)} MB`) : fail('Speicherort ' + JSON.stringify(where));
   else where.opfs > 100e6 && where.cached === 0 ? ok(`im Datei-Speicher: ${(where.opfs / 1e6).toFixed(0)} MB, nichts im Browser-Cache`) : fail('Speicherort ' + JSON.stringify(where));
+  await page.locator('[data-testid=device-check-run]').scrollIntoViewIfNeeded();
+  await page.click('[data-testid=device-check-run]');
+  await page.waitForSelector('[data-testid=device-check-rows]', { timeout: 30000 });
+  const lvl = await page.getAttribute('[data-testid=dc-store]', 'data-level');
+  const nRows = await page.locator('[data-testid=device-check-rows] li').count();
+  lvl === (HANG ? 'warn' : 'ok') && nRows >= 6 ? ok(`Geräte-Check: ${nRows} Punkte, Datei-Speicher „${(await page.locator('[data-testid=dc-store]').innerText()).trim()}“`) : fail('Geräte-Check ' + lvl + ' ' + nRows);
   await page.click('.fixed.inset-0 button[aria-label=Schließen]');
 
   console.log('▶ Internet gesperrt – Bilder mit der Bild-KI analysieren');

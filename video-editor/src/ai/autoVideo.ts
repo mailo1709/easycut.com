@@ -7,7 +7,7 @@ import { planStory, type StoryPlan, type TopicId } from '../story/plan';
 export type AutoMood = 'ruhig' | 'ausgewogen' | 'dynamisch' | 'spannend' | 'traurig' | 'lustig' | 'episch';
 export interface AutoScene { text: string; search: string[] }
 export interface AutoDraft { title: string; mood: AutoMood; scenes: AutoScene[] }
-export interface AutoBrief { brief: string; seconds: number; material?: string }
+export interface AutoBrief { brief: string; seconds: number; material?: string; /** „Andere Version“: diese Fassung vermeiden */ avoid?: AutoDraft }
 
 /** Musik-Stimmung (Mediathek-Unterart) je Video-Stimmung */
 export const MUSIC_FOR: Record<AutoMood, string> = {
@@ -32,7 +32,7 @@ export function autoVideoPrompt(o: AutoBrief): ChatMsg[] {
     },
     {
       role: 'user',
-      content: `Auftrag: ${o.brief.trim().slice(0, 500)}\n${o.material?.trim() ? `Material: ${o.material.trim().slice(0, 200)}\n` : ''}Länge: ${o.seconds} Sekunden, also ${n} Szenen mit zusammen etwa ${words} Wörtern.`,
+      content: `Auftrag: ${o.brief.trim().slice(0, 500)}\n${o.material?.trim() ? `Material: ${o.material.trim().slice(0, 200)}\n` : ''}Länge: ${o.seconds} Sekunden, also ${n} Szenen mit zusammen etwa ${words} Wörtern.${o.avoid ? `\nSchreib eine ganz ANDERE Version als diese: anderer Titel, anderer Einstieg, andere Bilder. Vorher: „${o.avoid.title}“ – ${o.avoid.scenes.map((x) => x.text).join(' ').slice(0, 300)}` : ''}`,
     },
   ];
 }
