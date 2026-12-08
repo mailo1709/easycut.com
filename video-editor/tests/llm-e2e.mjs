@@ -66,6 +66,12 @@ try {
   const dlErr = /Sprach-KI-Download[^\n]*/.exec(await page.locator('body').innerText());
   if (dlErr) throw new Error(dlErr[0]);
   ok(`Modell geladen (${hfHits} Dateien): ${await page.locator('[data-testid=llm-status]').innerText()}`);
+  const where = await page.evaluate(async () => {
+    let opfs = 0; try { let d = await navigator.storage.getDirectory(); for (const p of ['models', 'onnx-community', 'Qwen2.5-1.5B-Instruct', 'resolve', 'main', 'onnx']) d = await d.getDirectoryHandle(p); opfs = (await (await d.getFileHandle('model_q4f16.onnx')).getFile()).size; } catch {}
+    let cached = 0; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (/Qwen/.test(r.url)) cached++;
+    return { opfs, cached };
+  });
+  where.opfs > 1e9 && where.cached === 0 ? ok(`im Datei-Speicher: ${(where.opfs / 1e9).toFixed(2)} GB, nichts im Browser-Cache (Safari-„Internal error“ behoben)`) : fail('Speicherort ' + JSON.stringify(where));
   await page.locator('[data-testid=llm-section]').screenshot({ path: out + 'llm-section.png' });
   await page.waitForSelector('[data-testid=llm-support]');
   const sup = await page.locator('[data-testid=llm-support]').innerText();

@@ -1,13 +1,17 @@
 /// <reference lib="webworker" />
 // Bild-KI offline (CLIP über transformers.js). Holt nichts aus dem Netz: Modell aus dem Cache.
 import { pipeline, env, RawImage } from '@huggingface/transformers';
+import { opfsModelCache } from '../ai/modelFiles';
 import ortWasm from '../../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm?url';
 import ortMjs from '../../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs?url';
 import { CLIP_ID } from './clipModel';
 
 env.allowLocalModels = false;
 env.allowRemoteModels = true;
-env.useBrowserCache = true;
+env.useBrowserCache = false;
+// Modelle liegen im Datei-Speicher (OPFS); ältere Installationen im Browser-Cache werden mitgefunden
+(env as any).useCustomCache = true;
+(env as any).customCache = opfsModelCache();
 const origFetch = self.fetch.bind(self);
 self.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
