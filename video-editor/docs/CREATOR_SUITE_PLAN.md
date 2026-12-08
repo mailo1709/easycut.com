@@ -251,3 +251,15 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
 - Der Export ist SDR (8-bit). HDR und Dolby Vision werden beim Export zu SDR.
 - Eine Exportdatei hat immer ein Format. Szenen mit anderem Seitenverhältnis werden darin eingerahmt, nicht als eigene Auflösung gespeichert.
 - Die Sicherheitsbereiche sind Richtwerte. Die Plattformen ändern ihre Oberflächen.
+
+### Video aus einem Satz (KI-Regie + Sprach-KI)
+- **Wo:** KI-Regie → „Video aus einem Satz“ oder Story Factory → Schritt 1.
+- **Eingabe:** Auftrag, Material-Wunsch (z. B. „Natur, Drohne“) und Länge.
+- **Ablauf:**
+  1. Die Sprach-KI schreibt Titel, Stimmung und Szenen mit Bild-Suchwörtern (`ai/autoVideo.ts`).
+  2. Die App sucht dazu Material in der eigenen Mediathek.
+  3. Wenn „gleich fertig schneiden“ an ist, produziert die Story Factory automatisch mit Vorlesestimme, Untertiteln, Musik und Sounds.
+- **Hinweise im Ergebnis:**
+  - Szenen ohne passendes Material landen in der „Material-Liste“, das ist die Download-Empfehlung.
+  - Behauptungen und Zahlen werden wie bisher als „Quelle fehlt“ markiert.
+- **Grenze:** Die Sprach-KI braucht WebGPU mit shader-f16 (iPadOS 26). Ohne sie bleibt der bisherige Weg: Skript selbst schreiben, der Rest läuft automatisch.

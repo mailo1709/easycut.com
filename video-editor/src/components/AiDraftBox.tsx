@@ -13,11 +13,12 @@ export function useLlmRun() {
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; if (running) stopGenerate(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (messages: ChatMsg[], maxTokens: number): Promise<LlmResult | null> => {
-    if (!(await llmStatus()).ready) {
+    const mocked = typeof (globalThis as any).__llmMock === 'function'; // nur Tests
+    if (!mocked && !(await llmStatus()).ready) {
       toast('Erst die Sprach-KI laden: Download-Center → „🧠 Sprach-KI“ (~1,2 GB, einmalig, im WLAN)', 'info');
       return null;
     }
-    if (!(globalThis as any).__llmForce) {
+    if (!mocked && !(globalThis as any).__llmForce) {
       const sup = await llmSupport();
       if (!sup.ok) { toast('Sprach-KI geht auf diesem Gerät nicht: ' + sup.why, 'error'); return null; }
     }
