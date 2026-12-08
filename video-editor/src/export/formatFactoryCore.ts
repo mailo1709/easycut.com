@@ -1,14 +1,17 @@
 // Format-Fabrik (reine Rechenfunktionen): ein Projekt in mehreren Seitenverhältnissen, Ausschnitt folgt der Person,
 // Texte in die sicheren Zonen. Das Original-Projekt bleibt unverändert – es entstehen nur Export-Kopien.
 import type { Clip, Keyframe, ProjectData } from '../types';
-import { applyFix } from '../ai/doctor';
+import { applyFix, withSafe, type SafePlatform } from '../ai/doctor';
 
-export interface FactoryFormat { id: string; label: string; w: number; h: number; hint: string }
+export interface FactoryFormat { id: string; label: string; w: number; h: number; hint: string; /** Sicherheitsbereich der Plattform (Hochformat) */ safe?: SafePlatform }
+/** Plattform-Vorlagen: gleiche Seitenverhältnisse, aber je Plattform eigene Bedienelemente → eigene sichere Zonen */
 export const FACTORY_FORMATS: FactoryFormat[] = [
-  { id: '9:16', label: '9:16', w: 1080, h: 1920, hint: 'TikTok, Reels, Shorts' },
-  { id: '4:5', label: '4:5', w: 1080, h: 1350, hint: 'Instagram-Feed' },
-  { id: '1:1', label: '1:1', w: 1080, h: 1080, hint: 'Quadrat' },
-  { id: '16:9', label: '16:9', w: 1920, h: 1080, hint: 'YouTube' },
+  { id: 'tiktok', label: 'TikTok', w: 1080, h: 1920, hint: '9:16', safe: 'tiktok' },
+  { id: 'reels', label: 'Instagram Reels', w: 1080, h: 1920, hint: '9:16', safe: 'instagram' },
+  { id: 'shorts', label: 'YouTube Shorts', w: 1080, h: 1920, hint: '9:16', safe: 'youtube' },
+  { id: '4:5', label: 'Instagram Feed', w: 1080, h: 1350, hint: '4:5' },
+  { id: '1:1', label: 'Quadrat', w: 1080, h: 1080, hint: '1:1' },
+  { id: '16:9', label: 'YouTube', w: 1920, h: 1080, hint: '16:9' },
 ];
 
 /** Personen-Mitte im Quellbild (0..1) zur Zeit t (Sekunden ab Clip-Start); null = keine Person gefunden */
@@ -85,7 +88,7 @@ export function variantData(d: ProjectData, f: FactoryFormat, opts: VariantOpts,
   }
   if (opts.safeText && f.h > f.w) {
     const before = JSON.stringify(out.clips.filter((c) => c.text).map((c) => [c.text!.x, c.text!.y]));
-    applyFix(out, 'safezone', { source: () => undefined });
+    withSafe(f.safe ?? 'tiktok', () => applyFix(out, 'safezone', { source: () => undefined }));
     const after = out.clips.filter((c) => c.text).map((c) => [c.text!.x, c.text!.y]);
     const b = JSON.parse(before) as number[][];
     texts = after.filter((p, i) => p[0] !== b[i][0] || p[1] !== b[i][1]).length;

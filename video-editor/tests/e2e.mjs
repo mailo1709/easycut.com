@@ -2413,7 +2413,6 @@ try {
     const pdF = await saved();
     await page.click('[data-testid=export]');
     await page.waitForSelector('[data-testid=format-factory]');
-    await page.click('[data-testid=format-factory] summary');
     const cnt = await page.locator('[data-testid^=ff-preview-]').count();
     await page.click('[data-testid="ff-preview-16:9"]');
     await page.waitForSelector('[data-testid=plan-bar]', { timeout: 90000 });
@@ -2492,8 +2491,7 @@ try {
     await page.click('.fixed.inset-0 button[aria-label=Schließen]');
     // Format-Fabrik: ein zweites Format (1:1) als Kopie exportieren
     await page.click('[data-testid=export]');
-    await page.click('[data-testid=format-factory] summary');
-    for (const id of ['9:16', '4:5', '1:1', '16:9']) { const c = page.locator(`[data-testid="ff-${id}"]`); if ((await c.isChecked()) !== (id === '1:1')) await c.click(); }
+    for (const id of ['tiktok', 'reels', 'shorts', '4:5', '1:1', '16:9']) { const c = page.locator(`[data-testid="ff-${id}"]`); if ((await c.isChecked()) !== (id === '1:1')) await c.click(); }
     await page.click('[data-testid=ff-run]');
     await page.waitForSelector('[data-testid=ff-result]', { timeout: 1500000 });
     const ffTxt = await page.locator('[data-testid=ff-result]').first().innerText();
