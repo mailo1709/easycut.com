@@ -60,7 +60,8 @@ export async function storageReport(): Promise<{ areas: StorageArea[]; total: nu
   areas.push({ id: 'projects', label: 'Projekte', bytes: pBytes, count: pCount, unit: 'Projekte', hint: 'Startseite → ⋯ → Löschen/Archivieren' });
   areas.push({ id: 'versions', label: 'Sicherungsstände', bytes: vBytes, count: vCount, unit: 'Stände', hint: 'Ältere können gelöscht werden' });
   const model = await cacheSize((n) => n === MODEL_CACHE);
-  areas.push({ id: 'models', label: 'KI-Modell (Untertitel)', bytes: model.bytes, count: model.count, hint: 'Download-Center → Untertitel-Modell' });
+  const big = (await hasOpfs()) ? await opfsDir('models') : { bytes: 0, count: 0 };
+  areas.push({ id: 'models', label: 'KI-Modelle (Untertitel, Bild-KI, Sprach-KI)', bytes: model.bytes + big.bytes, count: model.count + big.count, hint: 'Download-Center → jeweils „Löschen“' });
   const app = await cacheSize((n) => n.includes('workbox') || n.includes('precache'));
   areas.push({ id: 'app', label: 'App (Offline-Kopie inkl. Freistell-KI & Export)', bytes: app.bytes, count: app.count, hint: 'Wird für den Offline-Betrieb gebraucht' });
   let quota = 0, usage = 0;

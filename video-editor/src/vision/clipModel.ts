@@ -1,5 +1,6 @@
 // Bild-KI (CLIP, 8-bit, ≈ 150 MB): erkennt, was auf Bildern/Videos zu sehen ist → Stichwörter.
-// Einmal im Download-Center laden; liegt dann im Browser-Cache, wo transformers.js sucht.
+// Einmal im Download-Center laden; liegt dann im Datei-Speicher der App (OPFS), dort liest der Worker.
+import { modelSize, downloadModelFile, saveModelFile, deleteModelFile } from '../ai/modelFiles';
 export const CLIP_ID = 'Xenova/clip-vit-base-patch32';
 export const CLIP_CACHE = 'transformers-cache';
 export const CLIP_FILES = ['config.json', 'preprocessor_config.json', 'tokenizer.json', 'tokenizer_config.json', 'special_tokens_map.json', 'onnx/model_quantized.onnx'];
@@ -7,50 +8,40 @@ export const CLIP_MB = 152;
 export const clipUrl = (f: string) => `https://huggingface.co/${CLIP_ID}/resolve/main/${f}`;
 
 export async function clipStatus(): Promise<{ ready: boolean; bytes: number }> {
-  if (!('caches' in self)) return { ready: false, bytes: 0 };
-  const c = await caches.open(CLIP_CACHE);
   let bytes = 0;
   for (const f of CLIP_FILES) {
-    const r = await c.match(clipUrl(f));
-    if (!r) return { ready: false, bytes: 0 };
-    bytes += Number(r.headers.get('content-length')) || 0;
+    const n = await modelSize(clipUrl(f), CLIP_CACHE);
+    if (!n) return { ready: false, bytes: 0 };
+    bytes += n;
   }
   return { ready: true, bytes };
 }
 
+/** Lädt die Dateien stückweise in den Datei-Speicher (nicht in den Browser-Cache – Safari bricht dort bei großen Dateien ab) */
 export async function downloadClip(onProgress: (done: number, total: number, file: string) => void, signal?: AbortSignal) {
-  const c = await caches.open(CLIP_CACHE);
   let done = 0;
   for (const f of CLIP_FILES) {
     const url = clipUrl(f);
-    if (await c.match(url)) continue;
-    const res = await fetch(url, { signal, credentials: 'omit' });
-    if (!res.ok || !res.body) throw new Error(`${f}: HTTP ${res.status}`);
-    const reader = res.body.getReader();
-    const parts: Uint8Array[] = [];
-    for (;;) { const { value, done: d } = await reader.read(); if (d) break; parts.push(value); done += value.length; onProgress(done, CLIP_MB * 1e6, f); }
-    const blob = new Blob(parts as BlobPart[]);
-    await c.put(url, new Response(blob, { headers: { 'content-type': f.endsWith('.json') ? 'application/json' : 'application/octet-stream', 'content-length': String(blob.size) } }));
+    if (await modelSize(url, CLIP_CACHE)) continue;
+    await downloadModelFile(url, (n) => { done += n; onProgress(done, CLIP_MB * 1e6, f); }, signal);
   }
 }
 
 export async function importClipZip(file: File): Promise<number> {
   const { unzipSync } = await import('fflate');
   const files = unzipSync(new Uint8Array(await file.arrayBuffer()));
-  const c = await caches.open(CLIP_CACHE);
   let n = 0;
   for (const f of CLIP_FILES) {
     const key = Object.keys(files).find((k) => k.endsWith(f));
     if (!key) continue;
-    await c.put(clipUrl(f), new Response(new Blob([files[key] as BlobPart]), { headers: { 'content-length': String(files[key].length) } }));
+    await saveModelFile(clipUrl(f), files[key]);
     n++;
   }
   return n;
 }
 
 export async function deleteClip() {
-  const c = await caches.open(CLIP_CACHE);
-  for (const f of CLIP_FILES) await c.delete(clipUrl(f));
+  for (const f of CLIP_FILES) await deleteModelFile(clipUrl(f), CLIP_CACHE);
 }
 
 /** Was die Bild-KI erkennen soll: englische Beschreibung → deutsches Stichwort */

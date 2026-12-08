@@ -1,5 +1,6 @@
 // Lokale Sprach-KI (Qwen2.5 1.5B Instruct, 4-bit, ≈ 1,2 GB, Apache-2.0).
-// Einmal im Download-Center laden; liegt dann im Browser-Cache, wo transformers.js sucht. Danach offline.
+// Einmal im Download-Center laden; liegt dann im Datei-Speicher der App (OPFS). Danach offline.
+import { modelSize, downloadModelFile, saveModelFile, deleteModelFile } from './modelFiles';
 export const LLM_ID = 'onnx-community/Qwen2.5-1.5B-Instruct';
 export const LLM_CACHE = 'transformers-cache';
 export const LLM_DTYPE = 'q4f16';
@@ -24,49 +25,38 @@ export async function llmSupport(): Promise<{ ok: boolean; why: string }> {
 }
 
 export async function llmStatus(): Promise<{ ready: boolean; bytes: number }> {
-  if (!('caches' in self)) return { ready: false, bytes: 0 };
-  const c = await caches.open(LLM_CACHE);
   let bytes = 0;
   for (const f of LLM_FILES) {
-    const r = await c.match(llmUrl(f));
-    if (!r) return { ready: false, bytes: 0 };
-    bytes += Number(r.headers.get('content-length')) || 0;
+    const n = await modelSize(llmUrl(f), LLM_CACHE);
+    if (!n) return { ready: false, bytes: 0 };
+    bytes += n;
   }
   return { ready: true, bytes };
 }
 
+/** Stückweise in den Datei-Speicher (OPFS) – Safaris Browser-Cache bricht bei 1,2 GB mit „Internal error“ ab */
 export async function downloadLlm(onProgress: (done: number, total: number, file: string) => void, signal?: AbortSignal) {
-  const c = await caches.open(LLM_CACHE);
   let done = 0;
   for (const f of LLM_FILES) {
     const url = llmUrl(f);
-    if (await c.match(url)) continue;
-    const res = await fetch(url, { signal, credentials: 'omit' });
-    if (!res.ok || !res.body) throw new Error(`${f}: HTTP ${res.status}`);
-    // Direkt in den Cache streamen (kein 1,2-GB-Puffer im Arbeitsspeicher – wichtig fürs iPad)
-    const size = res.headers.get('content-length');
-    const counted = res.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, ctl) { done += chunk.length; onProgress(done, LLM_MB * 1e6, f); ctl.enqueue(chunk); } }));
-    const headers: Record<string, string> = { 'content-type': f.endsWith('.json') ? 'application/json' : 'application/octet-stream' };
-    if (size && !f.endsWith('.json')) headers['content-length'] = size; // JSON kommt evtl. komprimiert → Länge passt nicht
-    await c.put(url, new Response(counted, { headers }));
+    if (await modelSize(url, LLM_CACHE)) continue;
+    await downloadModelFile(url, (n) => { done += n; onProgress(done, LLM_MB * 1e6, f); }, signal);
   }
 }
 
 export async function importLlmZip(file: File): Promise<number> {
   const { unzipSync } = await import('fflate');
   const files = unzipSync(new Uint8Array(await file.arrayBuffer()));
-  const c = await caches.open(LLM_CACHE);
   let n = 0;
   for (const f of LLM_FILES) {
     const key = Object.keys(files).find((k) => k.endsWith(f));
     if (!key) continue;
-    await c.put(llmUrl(f), new Response(new Blob([files[key] as BlobPart]), { headers: { 'content-length': String(files[key].length) } }));
+    await saveModelFile(llmUrl(f), files[key]);
     n++;
   }
   return n;
 }
 
 export async function deleteLlm() {
-  const c = await caches.open(LLM_CACHE);
-  for (const f of LLM_FILES) await c.delete(llmUrl(f));
+  for (const f of LLM_FILES) await deleteModelFile(llmUrl(f), LLM_CACHE);
 }
