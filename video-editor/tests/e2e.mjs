@@ -2419,7 +2419,7 @@ try {
     const planTxt = await page.locator('[data-testid=plan-bar]').innerText();
     const cv = await page.locator('[data-testid=preview-canvas]').boundingBox();
     const pdP = await saved();
-    /Format 16:9/.test(planTxt) && cv.width > cv.height && pdP.width === pdF.width ? ok(`Format-Fabrik: ${cnt} Formate, Vorschau 16:9 im Editor („${planTxt.split('\n')[0].slice(0, 80)}“), gespeichertes Projekt unverändert ${pdP.width}×${pdP.height}`) : fail(`Format-Fabrik Vorschau: ${planTxt.slice(0, 120)} · Leinwand ${Math.round(cv.width)}×${Math.round(cv.height)} · Projekt ${pdP.width}×${pdP.height}`);
+    /Format YouTube/.test(planTxt) && cv.width > cv.height && pdP.width === pdF.width ? ok(`Format-Fabrik: ${cnt} Formate, Vorschau YouTube 16:9 im Editor („${planTxt.split('\n')[0].slice(0, 80)}“), gespeichertes Projekt unverändert ${pdP.width}×${pdP.height}`) : fail(`Format-Fabrik Vorschau: ${planTxt.slice(0, 120)} · Leinwand ${Math.round(cv.width)}×${Math.round(cv.height)} · Projekt ${pdP.width}×${pdP.height}`);
     await page.click('[data-testid=plan-discard]');
     await sleep(400);
     const cv2 = await page.locator('[data-testid=preview-canvas]').boundingBox();
