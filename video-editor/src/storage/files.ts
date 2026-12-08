@@ -28,14 +28,27 @@ function getWorker() {
       pending.delete(e.data.id);
       e.data.ok ? p.res() : p.rej(new Error(e.data.error));
     };
+    // Worker kaputt (lädt nicht / stürzt ab): offene Aufträge mit Fehler beenden statt ewig zu warten
+    const fail = (why: string) => {
+      for (const p of pending.values()) p.rej(new Error('Datei-Speicher: ' + why));
+      pending.clear();
+      worker?.terminate();
+      worker = null;
+    };
+    worker.onerror = (e) => { e.preventDefault?.(); fail(e.message || 'Worker-Fehler'); };
+    worker.onmessageerror = () => fail('Nachricht nicht lesbar');
   }
   return worker;
 }
 
-function callWorker(msg: any, transfer: Transferable[] = []): Promise<void> {
+/** Auftrag an den Schreib-Worker; mit `ms` endet ein hängender Auftrag nach dieser Zeit mit Fehler */
+function callWorker(msg: any, transfer: Transferable[] = [], ms = 0): Promise<void> {
   const id = ++seq;
   return new Promise((res, rej) => {
-    pending.set(id, { res, rej });
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const done = (f: () => void) => { if (t) clearTimeout(t); f(); };
+    pending.set(id, { res: () => done(res), rej: (e) => done(() => rej(e)) });
+    if (ms) t = setTimeout(() => { if (pending.delete(id)) rej(new Error('Datei-Speicher antwortet nicht')); }, ms);
     getWorker().postMessage({ ...msg, id }, transfer);
   });
 }
@@ -93,18 +106,19 @@ export async function deleteFile(path: string) {
 export interface FileWriter { write(chunk: Uint8Array): Promise<void>; close(): Promise<void>; abort(): Promise<void> }
 let sidSeq = 0;
 /** Datei stückweise schreiben (Downloads, Restore) – nie komplett im Arbeitsspeicher */
-export async function openFileWriter(path: string): Promise<FileWriter> {
+export async function openFileWriter(path: string, opts: { timeoutMs?: number } = {}): Promise<FileWriter> {
   urlCache.delete(path);
   if (await hasOpfs()) {
     const sid = ++sidSeq;
-    await callWorker({ op: 'open', path, sid });
+    const ms = opts.timeoutMs ?? 0;
+    await callWorker({ op: 'open', path, sid }, [], ms);
     return {
       write: (chunk) => {
         const buf = chunk.byteOffset === 0 && chunk.byteLength === chunk.buffer.byteLength ? chunk.buffer : chunk.slice().buffer;
-        return callWorker({ op: 'chunk', sid, chunk: buf }, [buf as ArrayBuffer]);
+        return callWorker({ op: 'chunk', sid, chunk: buf }, [buf as ArrayBuffer], ms);
       },
-      close: () => callWorker({ op: 'close', sid }),
-      abort: () => callWorker({ op: 'abort', sid }),
+      close: () => callWorker({ op: 'close', sid }, [], ms),
+      abort: () => callWorker({ op: 'abort', sid }, [], ms || 5000),
     };
   }
   const parts: BlobPart[] = [];
