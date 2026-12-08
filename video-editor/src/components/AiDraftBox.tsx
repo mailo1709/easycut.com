@@ -12,7 +12,7 @@ export function useLlmRun() {
   const [result, setResult] = useState<LlmResult | null>(null);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; if (running) stopGenerate(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const run = async (messages: ChatMsg[], maxTokens: number): Promise<LlmResult | null> => {
+  const run = async (messages: ChatMsg[], maxTokens: number, vary = false): Promise<LlmResult | null> => {
     const mocked = typeof (globalThis as any).__llmMock === 'function'; // nur Tests
     if (!mocked && !(await llmStatus()).ready) {
       toast('Erst die Sprach-KI laden: Download-Center → „🧠 Sprach-KI“ (~1,2 GB, einmalig, im WLAN)', 'info');
@@ -24,7 +24,7 @@ export function useLlmRun() {
     }
     setText(''); setResult(null); setRunning(true); setStatus('Sprach-KI startet …');
     try {
-      const r = await generate(messages, { maxTokens, onText: (t) => { if (alive.current) { setText(t); setStatus(null); } }, onStatus: (s) => alive.current && setStatus(s) });
+      const r = await generate(messages, { maxTokens, vary, onText: (t) => { if (alive.current) { setText(t); setStatus(null); } }, onStatus: (s) => alive.current && setStatus(s) });
       if (alive.current) { setResult(r); setText(r.text); }
       return r;
     } catch (e: any) { toast('Sprach-KI: ' + e.message, 'error'); return null; }

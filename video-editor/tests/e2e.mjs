@@ -2159,7 +2159,7 @@ try {
     pd = await saved();
     !pd.clips.some((c) => c.autoSub) ? ok('Rückgängig nimmt die Story-Produktion zurück') : fail('Story-Undo');
     // Video aus einem Satz: KI-Antwort im Test fest vorgegeben (kein Grafikchip im Test-Browser); Material-Suche, Schnitt, Untertitel, Musik echt
-    await page.evaluate(() => { globalThis.__llmMock = (m) => (/30 Sekunden/.test(m[1].content) && /Natur/.test(m[1].content) ? 'TITEL: Ein Morgen am Meer\nSTIMMUNG: ruhig\nSZENE: Die Sonne geht langsam über dem Meer auf. | BILD: meer, sonne, sea\nSZENE: Wellen rollen sanft an den Strand. | BILD: wellen, strand, waves\nSZENE: Ein neuer Tag beginnt ganz ruhig. | BILD: himmel, natur, sky' : 'falscher Prompt'); });
+    await page.evaluate(() => { globalThis.__llmMock = (m) => /ANDERE Version/.test(m[1].content) && /Ein Morgen am Meer/.test(m[1].content) ? 'TITEL: Wellen im Abendlicht\nSTIMMUNG: episch\nSZENE: Am Abend leuchtet das Meer golden. | BILD: meer, abend, sunset\nSZENE: Die letzten Wellen glitzern im Licht. | BILD: wellen, licht, waves' : (/30 Sekunden/.test(m[1].content) && /Natur/.test(m[1].content) ? 'TITEL: Ein Morgen am Meer\nSTIMMUNG: ruhig\nSZENE: Die Sonne geht langsam über dem Meer auf. | BILD: meer, sonne, sea\nSZENE: Wellen rollen sanft an den Strand. | BILD: wellen, strand, waves\nSZENE: Ein neuer Tag beginnt ganz ruhig. | BILD: himmel, natur, sky' : 'falscher Prompt'); });
     if (!(await page.locator('[data-testid=tile-story]').count())) { await closePanel(); await openPanel('edit'); }
     await page.click('[data-testid=tile-story]');
     await page.waitForSelector('[data-testid=story]');
@@ -2174,9 +2174,22 @@ try {
     pd.story?.title === 'Ein Morgen am Meer' && pd.story.scenes.length === 3 && pd.story.scenes[0].search.includes('sea') && aVids >= 3 && aSubs > 0
       ? ok(`Video aus einem Satz: „${pd.story.title}“, ${pd.story.scenes.length} Szenen, ${aVids} Bild-Clips, ${aSubs} Untertitel, Musik ${pd.story.scenes[0].mood}`)
       : fail('Auto-Video ' + JSON.stringify({ t: pd.story?.title, n: pd.story?.scenes?.length, aVids, aSubs }));
+    // „Andere Version“: Auftrag bleibt gemerkt, neue Fassung ersetzt die alte (nicht doppelt)
+    if (!(await page.locator('[data-testid=tile-story]').count())) { await closePanel(); await openPanel('edit'); }
+    await page.click('[data-testid=tile-story]');
+    await page.waitForSelector('[data-testid=story]');
+    if (await page.locator('[data-testid=auto-brief]').count() === 0) await page.click('[data-testid=story-step-skript]');
+    const remembered = await page.inputValue('[data-testid=auto-brief]');
+    await page.click('[data-testid=auto-again]');
+    await page.waitForSelector('[data-testid=story]', { state: 'detached', timeout: 90000 });
+    pd = await saved();
+    const bVids = pd.clips.filter((c) => c.track === 'video').length;
+    remembered === 'Ein ruhiger Morgen am Meer' && pd.story?.title === 'Wellen im Abendlicht' && pd.story.scenes.length === 2 && bVids >= 2 && bVids < aVids + 2
+      ? ok(`Andere Version: „${pd.story.title}“, ${pd.story.scenes.length} Szenen, ersetzt die alte (${bVids} Bild-Clips)`)
+      : fail('Andere Version ' + JSON.stringify({ remembered, t: pd.story?.title, bVids, aVids }));
     await page.evaluate(() => { delete globalThis.__llmMock; });
     let undos = 0;
-    for (; undos < 4; undos++) { await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await sleep(300); pd = await saved(); if (!pd.clips.some((c) => c.autoSub)) break; }
+    for (; undos < 8; undos++) { await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await sleep(300); pd = await saved(); if (!pd.clips.some((c) => c.autoSub)) break; }
     await page.keyboard.press('Home'); // Abspielkopf wieder an den Anfang (Folgetest nimmt den Clip unter dem Kopf)
     !pd.clips.some((c) => c.autoSub) ? ok(`Auto-Video rückgängig (${undos + 1} Schritt${undos ? 'e' : ''})`) : fail('Auto-Video lässt sich nicht rückgängig machen');
     pageErrors.length === sErr0 ? ok('Story Factory ohne Fehler') : fail('Fehler in Story Factory: ' + pageErrors.slice(sErr0).join(' | '));

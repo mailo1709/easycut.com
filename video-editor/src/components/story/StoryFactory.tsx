@@ -10,7 +10,7 @@ import { matchStoryMedia, produceStory, saveStory, storyToPrompter, type StoryRu
 import { readyVoices, type Voice } from '../../tts/voices';
 import { fmtTime } from '../format';
 import { useLlmRun, AiLive } from '../AiDraftBox';
-import { autoVideoPrompt, parseAutoVideo, draftToPlan, sceneCount } from '../../ai/autoVideo';
+import { autoVideoPrompt, parseAutoVideo, draftToPlan, sceneCount, type AutoDraft } from '../../ai/autoVideo';
 
 function Thumb({ id, on, onClick }: { id: string; on: boolean; onClick: () => void }) {
   const a = getAsset(id);
@@ -21,6 +21,9 @@ function Thumb({ id, on, onClick }: { id: string; on: boolean; onClick: () => vo
     </button>
   );
 }
+
+/** Letzter Auftrag dieser Sitzung – damit „Andere Version“ auch nach dem Schließen noch geht */
+const autoMemo: { brief: string; material: string; secs: number; draft: AutoDraft | null } = { brief: '', material: '', secs: 30, draft: null };
 
 export default function StoryFactory({ onClose }: { onClose: () => void }) {
   const saved = useProject((s) => s.project?.data.story);
@@ -51,15 +54,19 @@ export default function StoryFactory({ onClose }: { onClose: () => void }) {
 
   // Video aus einem Satz: Sprach-KI schreibt Szenen + Bild-Suchwörter → Plan → (optional) gleich produzieren
   const ai = useLlmRun();
-  const [brief, setBrief] = useState('');
-  const [material, setMaterial] = useState('');
-  const [secs, setSecs] = useState(30);
+  const [brief, setBrief] = useState(autoMemo.brief);
+  const [material, setMaterial] = useState(autoMemo.material);
+  const [secs, setSecs] = useState(autoMemo.secs);
   const [autoProduce, setAutoProduce] = useState(true);
-  const autoVideo = async () => {
-    const r = await ai.run(autoVideoPrompt({ brief, seconds: secs, material }), 90 + sceneCount(secs) * 70);
+  const [last, setLastState] = useState<AutoDraft | null>(autoMemo.draft);
+  const setLast = (d: AutoDraft) => { setLastState(d); Object.assign(autoMemo, { draft: d, brief, material, secs }); };
+  const autoVideo = async (again = false) => {
+    const avoid = again && last ? last : undefined;
+    const r = await ai.run(autoVideoPrompt({ brief, seconds: secs, material, avoid }), 90 + sceneCount(secs) * 70, again);
     if (!r?.text.trim()) return;
     const d = parseAutoVideo(r.text, brief.trim().slice(0, 60));
     if (!d.scenes.length) { toast('Die KI hat keine Szenen geliefert – bitte Auftrag genauer beschreiben.', 'error'); return; }
+    setLast(d);
     setTitle(d.title); setScriptText(d.scenes.map((x) => x.text).join('\n\n'));
     setBusy({ p: 0.2, label: 'Passendes Material suchen …' });
     try {
@@ -111,7 +118,8 @@ export default function StoryFactory({ onClose }: { onClose: () => void }) {
                 <select className="field !w-auto" value={secs} onChange={(e) => setSecs(Number(e.target.value))} data-testid="auto-secs" aria-label="Länge">{[15, 30, 45, 60, 90].map((n) => <option key={n} value={n}>{n} s</option>)}</select>
                 <label className="text-xs flex items-center gap-1.5"><input type="checkbox" checked={autoProduce} onChange={(e) => setAutoProduce(e.target.checked)} data-testid="auto-produce" /> gleich fertig schneiden</label>
               </div>
-              <button className="opt-on !py-3" disabled={!brief.trim() || ai.running || !!busy} onClick={autoVideo} data-testid="auto-go">{ai.running ? 'KI schreibt …' : '✨ Video erstellen'}</button>
+              <button className="opt-on !py-3" disabled={!brief.trim() || ai.running || !!busy} onClick={() => autoVideo(false)} data-testid="auto-go">{ai.running ? 'KI schreibt …' : '✨ Video erstellen'}</button>
+              {last && !ai.running && <button className="opt" disabled={!brief.trim() || !!busy} onClick={() => autoVideo(true)} data-testid="auto-again" title="Gleicher Auftrag, neue Fassung – ersetzt die vorige im Projekt (↶ holt sie zurück)">🎲 Andere Version (zuletzt: „{last.title}“)</button>}
               <AiLive ai={ai} testid="auto-live" />
             </div>
             <p className="text-sm text-slate-300">Oder schreib bzw. füge dein Skript ein (Absätze = Szenen). Die KI erstellt daraus einen Produktionsplan: Szenen mit Zeiten, Bild-Ideen, Suchbegriffen, Musik, Sounds, Übergängen – und markiert jede Behauptung, die du mit einer Quelle belegen solltest. <b>Die App erfindet keine Fakten.</b></p>

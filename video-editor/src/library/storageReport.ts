@@ -61,7 +61,10 @@ export async function storageReport(): Promise<{ areas: StorageArea[]; total: nu
   areas.push({ id: 'versions', label: 'Sicherungsstände', bytes: vBytes, count: vCount, unit: 'Stände', hint: 'Ältere können gelöscht werden' });
   const model = await cacheSize((n) => n === MODEL_CACHE);
   const big = (await hasOpfs()) ? await opfsDir('models') : { bytes: 0, count: 0 };
-  areas.push({ id: 'models', label: 'KI-Modelle (Untertitel, Bild-KI, Sprach-KI)', bytes: model.bytes + big.bytes, count: model.count + big.count, hint: 'Download-Center → jeweils „Löschen“' });
+  // Ausweichspeicher (App-Datenbank) für Geräte, auf denen der Datei-Speicher nicht schreibt
+  let idbB = 0, idbN = 0;
+  await db.blobs.where('path').startsWith('models/').each((r) => { if (!r.path.endsWith('.ok')) { idbB += r.blob.size; idbN++; } });
+  areas.push({ id: 'models', label: 'KI-Modelle (Untertitel, Bild-KI, Sprach-KI)', bytes: model.bytes + big.bytes + idbB, count: model.count + big.count + idbN, hint: 'Download-Center → jeweils „Löschen“' });
   const app = await cacheSize((n) => n.includes('workbox') || n.includes('precache'));
   areas.push({ id: 'app', label: 'App (Offline-Kopie inkl. Freistell-KI & Export)', bytes: app.bytes, count: app.count, hint: 'Wird für den Offline-Betrieb gebraucht' });
   let quota = 0, usage = 0;
