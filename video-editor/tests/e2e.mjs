@@ -2175,7 +2175,10 @@ try {
       ? ok(`Video aus einem Satz: „${pd.story.title}“, ${pd.story.scenes.length} Szenen, ${aVids} Bild-Clips, ${aSubs} Untertitel, Musik ${pd.story.scenes[0].mood}`)
       : fail('Auto-Video ' + JSON.stringify({ t: pd.story?.title, n: pd.story?.scenes?.length, aVids, aSubs }));
     await page.evaluate(() => { delete globalThis.__llmMock; });
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    let undos = 0;
+    for (; undos < 4; undos++) { await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await sleep(300); pd = await saved(); if (!pd.clips.some((c) => c.autoSub)) break; }
+    await page.keyboard.press('Home'); // Abspielkopf wieder an den Anfang (Folgetest nimmt den Clip unter dem Kopf)
+    !pd.clips.some((c) => c.autoSub) ? ok(`Auto-Video rückgängig (${undos + 1} Schritt${undos ? 'e' : ''})`) : fail('Auto-Video lässt sich nicht rückgängig machen');
     pageErrors.length === sErr0 ? ok('Story Factory ohne Fehler') : fail('Fehler in Story Factory: ' + pageErrors.slice(sErr0).join(' | '));
 
     step('Smart Asset Finder: Satzsuche, ähnliche Aufnahmen');
