@@ -1,7 +1,7 @@
 // KI-Regie: Stil, Länge, Musik wählen → fertiger Schnitt (ein Rückgängig-Schritt)
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProject } from '../../store/projectStore';
-import { toast } from '../../store/uiStore';
+import { toast, useUI } from '../../store/uiStore';
 import { haptic } from '../../ui/haptics';
 import { MUSIC_MOODS } from '../../types';
 import { STYLES, type Style } from '../../ai/director';
@@ -86,6 +86,10 @@ export default function DirectorTab({ onDone }: { onDone?: () => void }) {
 
   return (
     <div className="flex flex-col gap-4" data-testid="director">
+      <button className="rounded-xl border border-ink-700 bg-ink-900 p-3 text-left" onClick={() => useUI.getState().setModal('story')} data-testid="dir-auto-video">
+        <b className="text-sm">🧠 Video aus einem Satz</b>
+        <span className="block text-xs text-slate-400 mt-0.5">Sag, worum es geht und welches Material passt – die Sprach-KI schreibt die Szenen, die App sucht das Material und schneidet mit Stimme, Untertiteln und Musik.</span>
+      </button>
       <p className="text-sm text-slate-300">
         Die KI sieht sich deine {sources.length ? <b>{sources.length} Videos/Bilder</b> : 'Videos/Bilder'} der Hauptspur an, nimmt die schärfsten, gut belichteten Stellen,
         lässt Wackler, dunkle Stellen und Leerlauf weg und baut daraus einen Schnitt mit Musik, Zooms und Übergängen.

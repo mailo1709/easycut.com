@@ -9,6 +9,9 @@ export interface LlmResult { text: string; device: 'webgpu' | 'wasm'; secs: numb
 
 /** Text erzeugen. onText bekommt den bisherigen Text (Live-Anzeige), onStatus Ladehinweise. */
 export function generate(messages: ChatMsg[], o: { maxTokens?: number; onText?: (t: string) => void; onStatus?: (s: string) => void } = {}): Promise<LlmResult> {
+  // Nur für automatische Tests ohne Grafikchip: feste Antwort statt Modell (in der App nie gesetzt)
+  const mock = (globalThis as any).__llmMock as ((m: ChatMsg[]) => string) | undefined;
+  if (typeof mock === 'function') { const text = mock(messages); o.onText?.(text); return Promise.resolve({ text, device: 'wasm', secs: 0, tokens: 0, stopped: false }); }
   if (busy) return Promise.reject(new Error('Die Sprach-KI schreibt gerade schon – kurz warten'));
   busy = true;
   const w = getWorker();

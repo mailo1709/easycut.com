@@ -9,6 +9,8 @@ import { STORY_TOPICS, planStory, openSources, shoppingList, mainMood, estimate,
 import { matchStoryMedia, produceStory, saveStory, storyToPrompter, type StoryRun } from '../../store/storyActions';
 import { readyVoices, type Voice } from '../../tts/voices';
 import { fmtTime } from '../format';
+import { useLlmRun, AiLive } from '../AiDraftBox';
+import { autoVideoPrompt, parseAutoVideo, draftToPlan, sceneCount } from '../../ai/autoVideo';
 
 function Thumb({ id, on, onClick }: { id: string; on: boolean; onClick: () => void }) {
   const a = getAsset(id);
@@ -47,6 +49,32 @@ export default function StoryFactory({ onClose }: { onClose: () => void }) {
   const upd = (i: number, patch: Partial<Scene>) => setPlan((p) => p && { ...p, scenes: p.scenes.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
   const keep = () => { if (plan) saveStory(plan); };
 
+  // Video aus einem Satz: Sprach-KI schreibt Szenen + Bild-Suchwörter → Plan → (optional) gleich produzieren
+  const ai = useLlmRun();
+  const [brief, setBrief] = useState('');
+  const [material, setMaterial] = useState('');
+  const [secs, setSecs] = useState(30);
+  const [autoProduce, setAutoProduce] = useState(true);
+  const autoVideo = async () => {
+    const r = await ai.run(autoVideoPrompt({ brief, seconds: secs, material }), 90 + sceneCount(secs) * 70);
+    if (!r?.text.trim()) return;
+    const d = parseAutoVideo(r.text, brief.trim().slice(0, 60));
+    if (!d.scenes.length) { toast('Die KI hat keine Szenen geliefert – bitte Auftrag genauer beschreiben.', 'error'); return; }
+    setTitle(d.title); setScriptText(d.scenes.map((x) => x.text).join('\n\n'));
+    setBusy({ p: 0.2, label: 'Passendes Material suchen …' });
+    try {
+      const p = await matchStoryMedia(draftToPlan(d, { material }));
+      setPlan(p); saveStory(p); haptic('tap');
+      const missing = p.scenes.filter((x) => !x.media.length).length;
+      if (!autoProduce) { setStep('plan'); toast(`Plan fertig: ${p.scenes.length} Szenen${missing ? ` · ${missing} ohne passendes Material (siehe „Material-Liste“)` : ''}`, 'ok'); setBusy(null); return; }
+      const voice = voices[0]?.id ?? 'none';
+      const res = await produceStory(p, { ...run, voice }, (pp, label) => setBusy({ p: pp, label }));
+      toast(`Video fertig: ${res.scenes} Szenen, ${fmtTime(res.duration)}${voice === 'none' ? ' (ohne Stimme – Vorlesestimme im Download-Center laden)' : ''}${res.missingMedia ? ` · ${res.missingMedia} Szenen ohne Bild` : ''} – mit ↶ rückgängig`, 'ok');
+      onClose();
+    } catch (e: any) { toast(String(e?.message || e), 'error'); }
+    setBusy(null);
+  };
+
   const produce = async () => {
     if (!plan) return;
     keep();
@@ -74,7 +102,19 @@ export default function StoryFactory({ onClose }: { onClose: () => void }) {
       <div className="flex-1 min-h-0 overflow-y-auto p-3">
         {step === 'skript' && (
           <div className="max-w-3xl mx-auto flex flex-col gap-3">
-            <p className="text-sm text-slate-300">Schreib oder füge dein Skript ein (Absätze = Szenen). Die KI erstellt daraus einen Produktionsplan: Szenen mit Zeiten, Bild-Ideen, Suchbegriffen, Musik, Sounds, Übergängen – und markiert jede Behauptung, die du mit einer Quelle belegen solltest. <b>Die App erfindet keine Fakten.</b></p>
+            <div className="rounded-xl border border-ink-700 bg-ink-900 p-3 flex flex-col gap-2" data-testid="auto-video">
+              <b className="text-sm">🧠 Video aus einem Satz</b>
+              <p className="text-xs text-slate-400">Sag, worum es gehen soll und welches Material passt. Die Sprach-KI schreibt Szenen und Sprechtext, die App sucht Material in deiner Mediathek und schneidet mit Stimme, Untertiteln und Musik. Alles läuft auf dem Gerät; danach ist jeder Schritt änderbar.</p>
+              <textarea className="field min-h-[70px]" value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="z. B. Ein ruhiges Video über einen Herbstmorgen im Wald, Ende mit Sonnenaufgang" data-testid="auto-brief" />
+              <div className="flex flex-wrap gap-2 items-center">
+                <input className="field !w-auto flex-1 min-w-[160px]" value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="Material: z. B. Natur, Drohne, Nebel" data-testid="auto-material" />
+                <select className="field !w-auto" value={secs} onChange={(e) => setSecs(Number(e.target.value))} data-testid="auto-secs" aria-label="Länge">{[15, 30, 45, 60, 90].map((n) => <option key={n} value={n}>{n} s</option>)}</select>
+                <label className="text-xs flex items-center gap-1.5"><input type="checkbox" checked={autoProduce} onChange={(e) => setAutoProduce(e.target.checked)} data-testid="auto-produce" /> gleich fertig schneiden</label>
+              </div>
+              <button className="opt-on !py-3" disabled={!brief.trim() || ai.running || !!busy} onClick={autoVideo} data-testid="auto-go">{ai.running ? 'KI schreibt …' : '✨ Video erstellen'}</button>
+              <AiLive ai={ai} testid="auto-live" />
+            </div>
+            <p className="text-sm text-slate-300">Oder schreib bzw. füge dein Skript ein (Absätze = Szenen). Die KI erstellt daraus einen Produktionsplan: Szenen mit Zeiten, Bild-Ideen, Suchbegriffen, Musik, Sounds, Übergängen – und markiert jede Behauptung, die du mit einer Quelle belegen solltest. <b>Die App erfindet keine Fakten.</b></p>
             <div className="flex flex-wrap gap-1.5">{STORY_TOPICS.map((t) => <button key={t.id} className={topic === t.id ? 'opt-on' : 'opt'} onClick={() => setTopic(t.id)} data-testid={`story-topic-${t.id}`}>{t.label}</button>)}</div>
             <input className="field" placeholder="Titel (z. B. Die Frau, die drei Schiffsunglücke überlebte)" value={title} onChange={(e) => setTitle(e.target.value)} data-testid="story-title" />
             <textarea className="field min-h-[300px] !text-base" value={script} onChange={(e) => setScriptText(e.target.value)} placeholder={'Im April 1912 stach die Titanic in See …\n\nIn der Nacht zum 15. April …'} data-testid="story-script" />
