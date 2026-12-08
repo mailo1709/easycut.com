@@ -152,7 +152,9 @@ export default function Preview() {
           <button className="absolute top-1 left-1 z-10 text-[10px] px-1.5 py-0.5 rounded bg-black/55 text-white/80 hover:text-white tabular-nums" title="Vorschauqualität – kleiner = flüssiger bei 4K (Export bleibt in voller Qualität)"
             onClick={(e) => { e.stopPropagation(); const i = PREVIEW_Q.indexOf(previewQ); const q = PREVIEW_Q[(i + 1) % PREVIEW_Q.length]; useUI.getState().setPreviewQ(q); toast(`Vorschau ${q}p${q < 720 ? ' – flüssiger' : q > 720 ? ' – schärfer, braucht mehr Leistung' : ''}`); }} data-testid="preview-quality">{previewQ}p</button>
           {safeZones && <div className="absolute top-1 right-1 z-10 flex gap-1 text-[10px]">
-            {(Object.keys(SAFE_ZONES) as SafePlatform[]).map((p) => <button key={p} className={`px-1.5 py-0.5 rounded ${p === safePlatform ? 'bg-white text-black' : 'bg-black/70'}`} onClick={() => useUI.getState().setSafePlatform(p)} data-testid={`safe-${p}`}>{SAFE_ZONES[p].label.split(' ')[0]}</button>)}
+            {/* Ein Umschalt-Knopf statt drei: passt auch in die kleine Handy-Vorschau */}
+            <button className="px-1.5 py-0.5 rounded bg-black/70" data-testid="safe-platform" title="Plattform wechseln"
+              onClick={(e) => { e.stopPropagation(); const ks = Object.keys(SAFE_ZONES) as SafePlatform[]; useUI.getState().setSafePlatform(ks[(ks.indexOf(safePlatform) + 1) % ks.length]); }}>{SZ.label.split(' ')[0]}</button>
             <button className="px-1.5 py-0.5 rounded bg-black/70" onClick={() => useUI.getState().setSafeZones(false)} data-testid="safe-zones-off" aria-label="Sicherheitsbereiche ausblenden">✕</button>
           </div>}
           {compare && (

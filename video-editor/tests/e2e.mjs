@@ -2247,10 +2247,10 @@ try {
     if (pdz.height > pdz.width) {
       await page.waitForSelector('[data-testid=safe-zones]');
       const hTik = await page.locator('[data-testid=safe-zones] > div').nth(1).boundingBox();
-      await page.click('[data-testid=safe-instagram]');
+      await page.click('[data-testid=safe-platform]'); await page.waitForSelector('[data-testid=safe-platform]:has-text("Instagram")');
       const hIg = await page.locator('[data-testid=safe-zones] > div').nth(1).boundingBox();
       hIg.height > hTik.height + 5 ? ok(`Sicherheitsbereiche je Plattform: unten TikTok ${Math.round(hTik.height)} px → Instagram ${Math.round(hIg.height)} px`) : fail('Safe-Zone Instagram ' + JSON.stringify({ hTik, hIg }));
-      await page.click('[data-testid=safe-tiktok]');
+      await page.click('[data-testid=safe-platform]'); await page.click('[data-testid=safe-platform]');
     }
     else ok(`Querformat (${pdz.width}×${pdz.height}): TikTok-Rand bewusst nicht eingeblendet`);
     await page.click('[data-testid=safe-zones-off]');
