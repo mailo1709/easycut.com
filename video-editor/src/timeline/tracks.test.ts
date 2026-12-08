@@ -87,3 +87,27 @@ describe('Profi-Schnitt', () => {
     expect(T.nextPoint(d, 3.5, -1)).toBe(2);
   });
 });
+
+describe('Lücken und Ausrichten', () => {
+  const mk = (id: string, track: any, start: number, duration: number, lane = 0) => ({ id, track, start, duration, lane, assetId: 'a', in: 0, speed: 1, volume: 1, fadeIn: 0, fadeOut: 0 }) as any;
+  it('findet und schließt Lücken nur in einer Spur', () => {
+    const d = { clips: [mk('a', 'music', 0, 2), mk('b', 'music', 3, 1), mk('c', 'music', 5, 1), mk('x', 'sfx', 0, 1)] } as any;
+    expect(T.findGaps(d, 'music', 0)).toEqual([{ start: 2, end: 3 }, { start: 4, end: 5 }]);
+    expect(T.closeGap(d, 'music', 0, 2)).toBe(1);
+    expect(d.clips.map((c: any) => c.start)).toEqual([0, 2, 4, 0]);
+    expect(T.findGaps(d, 'music', 0)).toEqual([{ start: 3, end: 4 }]);
+  });
+  it('richtet aus: gleichzeitig (verschiedene Spuren) und nacheinander', () => {
+    const d = { clips: [mk('a', 'music', 1, 2), mk('b', 'sfx', 4, 1), mk('c', 'voice', 2.5, 1)] } as any;
+    expect(T.alignClips(d, ['a', 'b', 'c'], 'start')).toBe(true);
+    expect(d.clips.map((c: any) => c.start)).toEqual([1, 1, 1]);
+    const e = { clips: [mk('a', 'music', 0, 2), mk('b', 'music', 5, 1), mk('c', 'sfx', 9, 1)] } as any;
+    expect(T.alignClips(e, ['a', 'b', 'c'], 'chain')).toBe(true);
+    expect(e.clips.map((c: any) => c.start)).toEqual([0, 2, 3]);
+  });
+  it('bricht ab, wenn sich Clips überschneiden würden', () => {
+    const d = { clips: [mk('a', 'music', 0, 2), mk('b', 'music', 5, 1)] } as any;
+    expect(T.alignClips(d, ['a', 'b'], 'start')).toBe(false);
+    expect(d.clips.map((c: any) => c.start)).toEqual([0, 5]);
+  });
+});

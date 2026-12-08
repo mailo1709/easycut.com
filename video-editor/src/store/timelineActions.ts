@@ -5,7 +5,7 @@ import { toast } from './uiStore';
 import { nextPoint, clipTrackState } from '../timeline/tracks';
 import { seek } from '../engine/player';
 
-const COLORS = ['#facc15', '#22d3ee', '#f472b6', '#34d399', '#f97316', '#a78bfa'];
+const COLORS = ['#c9a74a', '#7c9db0', '#ad8597', '#78a58f', '#b8865f', '#8f86b8'];
 
 export function addMarker() {
   const st = useProject.getState();
@@ -15,6 +15,17 @@ export function addMarker() {
   if (ms.some((m) => Math.abs(m.t - t) < 0.05)) { removeMarkerAt(); return; }
   st.commit((d) => { d.markers = [...(d.markers ?? []), { id: uid(), t, label: `Marker ${ms.length + 1}`, color: COLORS[ms.length % COLORS.length] }].sort((a, b) => a.t - b.t); });
   toast(`Marker bei ${t.toFixed(1)} s`, 'ok');
+}
+/** Marker-Notiz bearbeiten (leer = Marker löschen) */
+export function editMarker(id: string) {
+  const st = useProject.getState();
+  const m = st.project?.data.markers?.find((x) => x.id === id);
+  if (!m) return;
+  seek(m.t);
+  const v = prompt('Notiz zum Marker (leer = Marker löschen)', m.label ?? '');
+  if (v === null) return;
+  st.commit((d) => { d.markers = (d.markers ?? []).flatMap((x) => (x.id !== id ? [x] : v.trim() ? [{ ...x, label: v.trim().slice(0, 200) }] : [])); });
+  toast(v.trim() ? 'Notiz gespeichert' : 'Marker entfernt', 'ok');
 }
 export function removeMarkerAt() {
   const st = useProject.getState();

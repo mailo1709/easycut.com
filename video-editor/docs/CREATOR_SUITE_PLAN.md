@@ -214,3 +214,40 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
   Code: `ai/doctor.ts` (getestet), `components/ai/DoctorTab.tsx`, Einblendung in `components/Preview.tsx`.
 
   **Ehrliche Grenzen:** Die TikTok-Ränder sind Näherungswerte; die App-Oberfläche ändert sich je nach Gerät und Version. Kontrast wird nur an Rand/Schatten/Hintergrund erkannt, nicht am tatsächlichen Bild darunter. Ob ein Video „gut ankommt“, wird nicht vorhergesagt.
+
+---
+
+## Umsetzungsstand (Dezember 2026)
+
+**Umgesetzt:**
+- **Timeline und Design**
+  - Gedämpfte Spurfarben und ein ruhiger Spurkopf mit echten Symbolen (Sperren, Ausblenden, Stumm).
+  - Spurhöhe S, M oder L.
+  - Einrasten an/aus (Shift+S).
+  - Lücken-Knöpfe schließen Lücken.
+  - Clips am Anfang ausrichten oder aneinanderreihen.
+  - Marker beschriften.
+- **Farbkreise**
+  - Ziehen am Puck ist relativ und springt nicht unter den Finger.
+  - Feinmodus.
+  - Doppeltipp setzt nur bei ruhigem Tippen zurück.
+  - Die Shader-Berechnung (Lift/Gamma/Gain) wurde geprüft. Der Test misst die Bildänderung.
+- **Audio-Restaurierung**
+  - Spektrales Entrauschen, Wind-Filter, Hall-Reduktion, De-Clipping und Übersteuerungs-Prüfung.
+  - Das Original bleibt erhalten.
+- **Sicherheitsbereiche** für TikTok, Instagram und YouTube Shorts, umschaltbar in der Vorschau.
+- **iPhone-Medieninfo** beim Import: fps, Codec (ProRes-Varianten), HDR (HLG/PQ), Dolby Vision, Gerät und Objektiv aus den Metadaten.
+- **Vorschauqualität** 360p bis 1080p umschaltbar. Der Export bleibt in voller Qualität.
+- **Szenen-Format pro Clip**
+  - Eigenes Seitenverhältnis (16:9, 9:16, 1:1, 4:5, Kino) mit Unschärfe-, Farb- oder Projekt-Hintergrund.
+  - Nicht-destruktiv und jederzeit umstellbar.
+  - Gilt in Vorschau und Export.
+- **Lokale Sprach-KI** (Qwen2.5 1.5B) für Titel, Beschreibung, Hashtags und Skriptentwürfe, mit Live-Text und Stopp-Knopf.
+- **Download-Katalog** auf ≈ 198 GB (voll) bzw. ≈ 49 GB (Plan) erweitert, siehe `DOWNLOADS.md`.
+
+**Ehrliche Grenzen:**
+- Die Sprach-KI braucht WebGPU mit shader-f16 (iPadOS 26). Auf anderen Geräten gibt es eine klare Meldung und keinen Fake-Text.
+- Apple Log wird nur **vermutet** (ProRes + BT.2020 ohne HDR-Kennung). Safari liefert das Log-Profil nicht sicher.
+- Der Export ist SDR (8-bit). HDR und Dolby Vision werden beim Export zu SDR.
+- Eine Exportdatei hat immer ein Format. Szenen mit anderem Seitenverhältnis werden darin eingerahmt, nicht als eigene Auflösung gespeichert.
+- Die Sicherheitsbereiche sind Richtwerte. Die Plattformen ändern ihre Oberflächen.

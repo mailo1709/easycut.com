@@ -495,7 +495,55 @@ export class Renderer {
     return true;
   }
 
+  private blurT: Target | null = null;
+  /** Szenen-Format: Hintergrund (Unschärfe/Farbe) ganzflächig, dann Clip in ein mittiges Fenster mit eigenem Seitenverhältnis */
   private drawSample(c: Clip, r: VisualRef, src: { tex: WebGLTexture; w: number; h: number }, t: number, tr: Transform, opacityMul: number) {
+    const fr = c.frame;
+    const ro = this.W / this.H;
+    if (!fr || !(fr.aspect > 0) || Math.abs(fr.aspect - ro) < 0.01) return this.drawSampleIn(c, r, src, t, tr, opacityMul);
+    const gl = this.gl;
+    const target = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const op = visualFade(r) * tr.opacity * opacityMul;
+    if (fr.bg === 'blur') {
+      // Weichzeichnen durch Verkleinern auf ≈ 40 px und lineares Hochskalieren
+      const bw = Math.max(8, Math.round(40 * Math.min(1, ro))), bh = Math.max(8, Math.round(40 / Math.max(1, ro)));
+      if (!this.blurT) {
+        const tex = this.newTex();
+        const fb = gl.createFramebuffer()!;
+        this.blurT = { fb, tex };
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this.blurT.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, bw, bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.blurT.fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.blurT.tex, 0);
+      gl.viewport(0, 0, bw, bh);
+      gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      this.drawLayer(src.tex, src.w, src.h, { fit: 'cover', zoom: 1, ox: 0, oy: 0, opacity: 1, recenter: true, crop: c.crop, flipX: c.flipX, flipY: c.flipY, filter: clipFilter(c), grade: gradeAt(c.grade, r.local) });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.viewport(0, 0, this.W, this.H);
+      this.drawLayer(this.blurT.tex, bw, bh, { fit: 'full', zoom: 1.04, ox: 0, oy: 0, opacity: op, recenter: false, flipY: true, filter: { ...NEUTRAL, exposure: -0.35, saturation: 0.9 } });
+    } else if (fr.bg === 'color') {
+      const [cr, cg, cb] = this.hexToRgb(fr.color || '#000000');
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, this.W, this.H);
+      gl.clearColor(cr * op, cg * op, cb * op, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.disable(gl.SCISSOR_TEST);
+    }
+    // Fenster mittig, so groß wie möglich
+    let ww = this.W, wh = this.H;
+    if (fr.aspect > ro) wh = Math.round(this.W / fr.aspect); else ww = Math.round(this.H * fr.aspect);
+    const x0 = Math.round((this.W - ww) / 2), y0 = Math.round((this.H - wh) / 2);
+    const W = this.W, H = this.H;
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, ww, wh);
+    gl.viewport(x0, y0, ww, wh);
+    this.W = ww; this.H = wh;
+    try { this.drawSampleIn(c, r, src, t, tr, opacityMul); } finally {
+      this.W = W; this.H = H;
+      gl.viewport(0, 0, W, H);
+      gl.disable(gl.SCISSOR_TEST);
+    }
+  }
+
+  private drawSampleIn(c: Clip, r: VisualRef, src: { tex: WebGLTexture; w: number; h: number }, t: number, tr: Transform, opacityMul: number) {
     const kb = kenBurns(c.kenBurns, r.progress);
     const sh = shake(c.shake ?? 0, t);
     this.drawLayer(src.tex, src.w, src.h, {

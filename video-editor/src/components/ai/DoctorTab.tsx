@@ -73,7 +73,7 @@ export default function DoctorTab({ onClose }: { onClose: () => void }) {
       <div className="panel p-2.5 flex flex-col gap-1.5">
         <div className="text-sm font-semibold">📱 So sieht es auf TikTok aus</div>
         <p className="text-xs text-slate-400">Blendet in der Vorschau ein, wo die TikTok-Oberfläche (Knöpfe rechts, Beschreibung unten, Reiter oben) dein Video verdeckt. Wird nicht exportiert.</p>
-        <button className={safe ? 'opt-on' : 'opt'} onClick={() => { useUI.getState().setSafeZones(!safe); if (!safe) onClose(); }} data-testid="doc-safezones">{safe ? 'TikTok-Rand ausblenden' : 'TikTok-Rand in der Vorschau zeigen'}</button>
+        <button className={safe ? 'opt-on' : 'opt'} onClick={() => { useUI.getState().setSafeZones(!safe); if (!safe) onClose(); }} data-testid="doc-safezones">{safe ? 'Sicherheitsbereiche ausblenden' : 'Sicherheitsbereiche (TikTok/Instagram/YouTube) in der Vorschau zeigen'}</button>
       </div>
       <p className="text-[11px] text-slate-500">Geprüft wird nur, was sich sicher messen lässt (Dateien, Lücken, Längen, Textgröße und -position, Lautheit). Ob ein Video „gut ankommt“, kann die App nicht vorhersagen.</p>
     </div>

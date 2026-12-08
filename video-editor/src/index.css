@@ -28,10 +28,10 @@
   --accent-600: 196 196 196;
   --accent-fg: 10 10 10;
   /* Gezielte Akzente */
-  --danger: 239 68 68;    /* Löschen, Fehler (rot) */
-  --cut: 251 146 60;      /* Schneiden, Zuschneiden (orange) */
-  --warn: 250 204 21;     /* Hinweise, Solo (gelb) */
-  --ok: 74 222 128;       /* Erfolg, bereit (grün) */
+  --danger: 214 92 92;    /* Löschen, Fehler (rot) */
+  --cut: 212 146 92;      /* Schneiden, Zuschneiden (orange) */
+  --warn: 214 182 84;     /* Hinweise, Solo (gelb) */
+  --ok: 118 192 146;       /* Erfolg, bereit (grün) */
 }
 
 html, body, #root { height: 100%; overscroll-behavior: none; }

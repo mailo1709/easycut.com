@@ -6,6 +6,7 @@ import { encodeWav } from '../engine/wav';
 import { saveBlobAsset } from './importer';
 import { computePeaks } from './thumbs';
 import { normalize, noiseGate, pitchShift, makeImpulse, saturate } from './dsp';
+import { spectralDenoise, dereverb, declip } from './restore';
 
 export async function decodeAsset(a: Asset): Promise<AudioBuffer> {
   const ab = await (await readFile(a.path)).arrayBuffer();
@@ -52,7 +53,7 @@ export const VOICE_FX: { id: string; label: string; icon: string }[] = [
   { id: 'monster', label: 'Monster', icon: '👹' },
 ];
 
-export interface VoiceOptions { denoise: boolean; normalize: boolean; fx: string }
+export interface VoiceOptions { denoise: boolean; normalize: boolean; fx: string; wind?: boolean; dereverb?: boolean; declip?: boolean; strength?: number }
 
 /** Voiceover bearbeiten: Rauschunterdrückung, Lautheit, Effekt → neue Datei */
 export async function processVoice(a: Asset, o: VoiceOptions): Promise<Asset> {
@@ -61,8 +62,12 @@ export async function processVoice(a: Asset, o: VoiceOptions): Promise<Asset> {
   // 1) Mono-Mix
   const mono = new Float32Array(src.length);
   for (let ch = 0; ch < src.numberOfChannels; ch++) { const x = src.getChannelData(ch); for (let i = 0; i < x.length; i++) mono[i] += x[i] / src.numberOfChannels; }
+  // 1b) Restaurierung auf der Kopie: Übersteuerung abrunden, Rauschen im Spektrum mindern, Hall mindern
+  let x: Float32Array = mono;
+  if (o.declip) declip(x);
+  if (o.denoise) x = spectralDenoise(x, o.strength ?? 0.5);
+  if (o.dereverb) x = dereverb(x, sr, o.strength ?? 0.5);
   // 2) Tonhöhe (vor dem Filtern)
-  let x = mono;
   if (o.fx === 'deep') x = pitchShift(x, 0.8);
   else if (o.fx === 'high') x = pitchShift(x, 1.35);
   else if (o.fx === 'monster') x = pitchShift(x, 0.62);
@@ -76,7 +81,9 @@ export async function processVoice(a: Asset, o: VoiceOptions): Promise<Asset> {
   s.buffer = inBuf;
   let node: AudioNode = s;
   const chain = (n: AudioNode) => { node.connect(n); node = n; };
-  if (o.denoise || o.fx !== 'radio') { const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85; chain(hp); }
+  if (o.denoise || o.wind || o.fx !== 'radio') { const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = o.wind ? 130 : 85; chain(hp); }
+  // Wind: zweiter Hochpass (steiler) + Tiefen-Absenkung, wo Windböen am lautesten sind
+  if (o.wind) { const hp2 = ctx.createBiquadFilter(); hp2.type = 'highpass'; hp2.frequency.value = 130; chain(hp2); const ls = ctx.createBiquadFilter(); ls.type = 'lowshelf'; ls.frequency.value = 300; ls.gain.value = -6; chain(ls); }
   if (o.denoise) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 11000; chain(lp); }
   if (o.fx === 'radio') {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.9; chain(bp);
@@ -100,7 +107,7 @@ export async function processVoice(a: Asset, o: VoiceOptions): Promise<Asset> {
   s.start();
   const out = await ctx.startRendering();
   const chs = [out.getChannelData(0), out.getChannelData(1)];
-  if (o.denoise) for (const c of chs) noiseGate(c, sr);
+  if (o.denoise) for (const c of chs) noiseGate(c, sr, { floorDb: -12 }); // nach der Spektral-Minderung nur noch sanft
   if (o.fx === 'radio') for (const c of chs) saturate(c, 2.2);
   if (o.normalize) normalize(chs, -18, -1);
   const label = VOICE_FX.find((f) => f.id === o.fx)?.label ?? 'bearbeitet';

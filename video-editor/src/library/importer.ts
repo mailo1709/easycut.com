@@ -1,4 +1,5 @@
 import { db } from '../db/db';
+import { mediaInfo, describe } from './mediaInfo';
 import { requestPersist } from '../storage/persist';
 import { writeFile, hasOpfs } from '../storage/files';
 import type { Asset, AssetCategory, AssetKind } from '../types';
@@ -192,6 +193,12 @@ export async function importFiles(files: File[], category: AssetCategory | 'auto
         const t = await makeVideoThumb(f);
         a.width = t.width; a.height = t.height; a.duration = t.duration;
         a.thumbPath = `thumbs/user/${id}.jpg`;
+        // Technische Daten (iPhone: ProRes, Dolby Vision, HLG, Log, Objektiv) direkt aus dem Container
+        const mi = await mediaInfo(f);
+        if (mi) {
+          a.tech = { fps: mi.fps, codec: mi.codecLabel, hdr: mi.hdr, dolbyVision: mi.dolbyVision, logGuess: mi.logGuess, model: mi.model, lens: mi.lens, summary: describe(mi) };
+          a.tags = [...new Set([...a.tags, ...(mi.hdr || mi.dolbyVision ? ['hdr'] : []), ...(mi.logGuess ? ['log'] : []), ...(mi.prores ? ['prores'] : []), ...(mi.fps && mi.fps >= 100 ? ['zeitlupe'] : [])])];
+        }
         await writeFile(a.thumbPath, t.blob);
       } else {
         const p = await probeAudio(f);

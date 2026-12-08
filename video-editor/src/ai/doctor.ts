@@ -14,7 +14,19 @@ export interface DoctorCtx {
 }
 
 /** TikTok/Reels-Oberfläche verdeckt diese Bereiche (Anteile vom Bild, 9:16) */
-export const SAFE = { top: 0.08, bottom: 0.8, right: 0.85, left: 0.05 };
+/**
+ * Sichere Bereiche im Hochformat je Plattform (Anteil der Bildhöhe/-breite; Richtwerte nach den veröffentlichten
+ * Hinweisen der Plattformen, die Oberflächen ändern sich gelegentlich). Außerhalb verdecken Knöpfe/Beschriftung den Text.
+ */
+export type SafePlatform = 'tiktok' | 'instagram' | 'youtube';
+export const SAFE_ZONES: Record<SafePlatform, { label: string; top: number; bottom: number; right: number; left: number; topText: string; rightText: string[]; bottomText: string[] }> = {
+  tiktok: { label: 'TikTok', top: 0.08, bottom: 0.8, right: 0.85, left: 0.05, topText: 'Folge ich · Für dich', rightText: ['♥', '💬', '🔖', '↗'], bottomText: ['@deinname', 'Beschreibung #hashtags …', '♫ Originalton'] },
+  instagram: { label: 'Instagram Reels', top: 0.14, bottom: 0.65, right: 0.86, left: 0.06, topText: 'Reels · Kamera', rightText: ['♥', '💬', '➤', '⋯'], bottomText: ['@deinname · Folgen', 'Beschreibung …', '♫ Audio · Ort'] },
+  youtube: { label: 'YouTube Shorts', top: 0.1, bottom: 0.72, right: 0.84, left: 0.05, topText: 'Shorts · Suche', rightText: ['👍', '👎', '💬', '↗', '⟳'], bottomText: ['@kanal · Abonnieren', 'Titel des Shorts …'] },
+};
+/** Aktuell gewählte Plattform (live-Bindung; per setSafePlatform umschaltbar) */
+export let SAFE = SAFE_ZONES.tiktok;
+export function setSafePlatform(p: SafePlatform) { SAFE = SAFE_ZONES[p]; }
 const MIN_TEXT = { title: 64, subtitle: 44 };
 const SLIVER = 0.15;
 
@@ -69,7 +81,7 @@ export function checkProject(d: ProjectData, ctx: DoctorCtx): Issue[] {
 
   if (isPortrait(d)) {
     const un = texts.filter((c) => { const t = c.text!; return t.y > SAFE.bottom || t.y < SAFE.top || t.x > SAFE.right || t.x < SAFE.left; });
-    if (un.length) out.push({ id: 'safezone', level: 'warnung', title: `${un.length} Text(e) unter der TikTok-Oberfläche`, detail: 'Unten (Beschreibung), rechts (Like/Kommentar-Knöpfe) und ganz oben verdeckt die App deinen Text.', fix: 'safezone', fixLabel: 'In den sicheren Bereich schieben', clips: un.map((c) => c.id) });
+    if (un.length) out.push({ id: 'safezone', level: 'warnung', title: `${un.length} Text(e) unter der ${SAFE.label}-Oberfläche`, detail: 'Unten (Beschreibung), rechts (Like/Kommentar-Knöpfe) und ganz oben verdeckt die App deinen Text.', fix: 'safezone', fixLabel: 'In den sicheren Bereich schieben', clips: un.map((c) => c.id) });
   }
 
   const fast = texts.filter((c) => !c.autoSub && !c.text!.words && c.duration < readTime(c.text!.content) - 0.05);

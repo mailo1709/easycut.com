@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import LumaPicker from './LumaPicker';
 import { AdjustSection } from './AiSections';
 import { LutSection } from './LutSection';
@@ -6,6 +7,7 @@ import type { Clip } from '../../types';
 import { updateClip, setTransition, maxDurationFor } from '../../store/actions';
 import { getAsset } from '../../engine/assets';
 import { useProject } from '../../store/projectStore';
+import { toast } from '../../store/uiStore';
 import { FILTERS, KENBURNS } from '../../engine/effects';
 import TransitionGrid from '../transitions/TransitionGrid';
 import { Row, Slider, Seg, pct, sec } from './controls';
@@ -117,6 +119,7 @@ export function MotionSection({ c }: { c: Clip }) {
       <Row label="Ken Burns (Zoom/Schwenk)"><Seg value={c.kenBurns ?? 'none'} options={KENBURNS} onChange={(v) => set(c, { kenBurns: v })} /></Row>
       <Row label="Wackeln (Shake)"><Slider value={c.shake ?? 0} min={0} max={1} step={0.01} onChange={(v, l) => set(c, { shake: v }, l)} fmt={pct} /></Row>
       <Row label="Bildausschnitt"><Seg value={c.fit ?? 'cover'} options={[{ id: 'cover', label: 'Füllen' }, { id: 'contain', label: 'Einpassen' }]} onChange={(v) => set(c, { fit: v })} /></Row>
+      <SceneFormat c={c} />
     </>
   );
 }
@@ -130,4 +133,51 @@ export function OverlaySection({ c }: { c: Clip }) {
       </Row>
     </>
   );
+}
+
+const SCENE_AR = [{ id: '0', label: 'Projekt' }, { id: '1.7778', label: '16:9' }, { id: '0.5625', label: '9:16' }, { id: '1', label: '1:1' }, { id: '0.8', label: '4:5' }, { id: '2.39', label: 'Kino' }];
+/** Eigenes Seitenverhältnis nur für diese Szene – Original bleibt unverändert, jederzeit umstellbar */
+function SceneFormat({ c }: { c: Clip }) {
+  const fr = c.frame;
+  const cur = fr ? (SCENE_AR.find((o) => Math.abs(Number(o.id) - fr.aspect) < 0.01)?.id ?? 'x') : '0';
+  return (
+    <Row label="Szenen-Format (nur dieser Clip)">
+      <div className="flex flex-wrap gap-1" data-testid="scene-ar">
+        {SCENE_AR.map((o) => (
+          <button key={o.id} className={`px-2 py-1.5 rounded-lg text-xs ${cur === o.id ? 'bg-accent text-ink-950 font-bold' : 'bg-ink-700'}`} data-testid={`scene-ar-${o.label}`}
+            onClick={() => set(c, { frame: o.id === '0' ? undefined : { aspect: Number(o.id), bg: fr?.bg ?? 'blur', color: fr?.color } })}>{o.label}</button>
+        ))}
+      </div>
+      <ReframeButton c={c} />
+      {fr && (
+        <div className="flex items-center gap-1 mt-1.5">
+          <Seg value={fr.bg} options={[{ id: 'blur', label: 'Unschärfe' }, { id: 'color', label: 'Farbe' }, { id: 'none', label: 'Projekt-Hintergrund' }]} onChange={(v) => set(c, { frame: { ...fr, bg: v } })} />
+          {fr.bg === 'color' && <input type="color" value={fr.color ?? '#000000'} onChange={(e) => set(c, { frame: { ...fr, color: e.target.value } })} className="w-9 h-9 rounded bg-transparent" data-testid="scene-ar-color" aria-label="Hintergrundfarbe" />}
+        </div>
+      )}
+    </Row>
+  );
+}
+
+/** Smart Reframing im Projekt: Person finden (lokale Freistell-KI) und den Ausschnitt per Keyframes mitführen */
+function ReframeButton({ c }: { c: Clip }) {
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    const { canReframe, reframeKeys } = await import('../../export/formatFactoryCore');
+    if (!canReframe(c)) { toast('Geht nur bei Bild/Video mit „Füllen“ und ohne eigene Bewegung (Keyframes/Transformieren).'); return; }
+    const a = getAsset(c.assetId);
+    const d = useProject.getState().project?.data;
+    if (!a?.width || !a.height || !d) { toast('Bildgröße des Mediums unbekannt.'); return; }
+    setBusy(true);
+    try {
+      const { personCenters } = await import('../../export/formatFactory');
+      const cs = await personCenters(c);
+      const keys = reframeKeys(cs, a.width / a.height, c.frame?.aspect ?? d.width / d.height, c.duration);
+      if (!cs.some((x) => x.u !== null)) toast('Keine Person im Bild gefunden – Ausschnitt bleibt mittig.');
+      else if (!keys.length) toast('Person ist schon gut im Bild.');
+      else { set(c, { keyframes: keys }); toast(`Ausschnitt folgt der Person (${keys.length} Punkte) – rückgängig mit ⌘Z`); }
+    } catch (e: any) { toast('Reframing fehlgeschlagen: ' + (e?.message ?? e)); }
+    setBusy(false);
+  };
+  return <button className="mt-1.5 w-full px-2 py-2 rounded-lg text-xs bg-ink-700 disabled:opacity-50" disabled={busy} onClick={run} data-testid="smart-reframe">{busy ? 'Suche Person …' : 'Person im Bild halten (Smart Reframing)'}</button>;
 }

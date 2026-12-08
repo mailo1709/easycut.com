@@ -6,6 +6,7 @@ import {
   Star, Trash, CopyPlus, ChevronLeft, LayoutGrid, PencilRuler, Headphones, Type, Images, Settings, Share, LayoutTemplate, ClipboardPaste,
   Keyboard, ImageDown, Library, Download, FolderInput, Search, SlidersVertical, ChartColumn, Film, Clapperboard, Bot, Layers2, Disc3, Radio,
   PenTool, Video, Gauge as GaugeIcon, CalendarClock, ListChecks, ScrollText, BookOpenText, Camera,
+  Lock, EyeOff, VolumeX, Magnet, MousePointer2, Columns2, MoveHorizontal as SlipIcon, ArrowLeftRight, AlignStartVertical, ArrowRightToLine,
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -24,6 +25,8 @@ const ICONS: Record<string, LucideIcon> = {
   // Startseite
   'home-templates': LayoutTemplate, 'home-library': Library, 'home-sounds': Disc3, 'home-effects': Sparkles, 'home-fonts': Type, 'home-ai': Bot,
   'home-downloads': Download, 'home-planner': CalendarClock, 'home-camera': Camera, 'home-import': FolderInput, 'home-settings': Settings, film: Film, clapper: Clapperboard, radio: Radio,
+  lock: Lock, hidden: EyeOff, muted: VolumeX, magnet: Magnet, 'tool-select': MousePointer2, 'tool-roll': Columns2, 'tool-slip': SlipIcon, 'tool-slide': ArrowLeftRight,
+  'align-start': AlignStartVertical, 'align-chain': ArrowRightToLine,
 };
 
 /** Symbol zu einer ID; unbekannt → Text-Ersatz (z. B. altes Zeichen) */

@@ -170,3 +170,44 @@ export function nextPoint(d: ProjectData, t: number, dir: 1 | -1): number {
   if (dir > 0) return pts.find((p) => p > t + 0.01) ?? t;
   return [...pts].reverse().find((p) => p < t - 0.01) ?? 0;
 }
+
+// ───────────── Lücken und Ausrichten (CS1) ─────────────
+
+/** Leere Stellen zwischen Clips einer Spur (ab minGap Sekunden). Die Hauptspur ist magnetisch und hat keine. */
+export function findGaps(d: ProjectData, kind: TrackKind, lane: number, minGap = 0.05): { start: number; end: number }[] {
+  const cs = d.clips.filter((c) => c.track === kind && laneOf(c) === lane).sort((a, b) => a.start - b.start);
+  const out: { start: number; end: number }[] = [];
+  let end = 0;
+  for (const c of cs) {
+    if (c.start - end >= minGap && end > 0) out.push({ start: end, end: c.start });
+    end = Math.max(end, clipEnd(c));
+  }
+  return out;
+}
+
+/** Lücke schließen: alle späteren Clips derselben Spur rücken um die Lückenlänge nach vorn */
+export function closeGap(d: ProjectData, kind: TrackKind, lane: number, gapStart: number): number {
+  const gap = findGaps(d, kind, lane, 0.001).find((g) => Math.abs(g.start - gapStart) < 0.01);
+  if (!gap) return 0;
+  const len = gap.end - gap.start;
+  for (const c of d.clips) if (c.track === kind && laneOf(c) === lane && c.start >= gap.end - EPS) c.start = Math.max(0, +(c.start - len).toFixed(4));
+  return len;
+}
+
+/**
+ * Ausgewählte Clips ausrichten. 'start': alle beginnen gleichzeitig mit dem frühesten.
+ * 'chain': nacheinander ohne Lücke (Reihenfolge nach Startzeit). Wenn es Überschneidungen gäbe, bleibt alles unverändert.
+ */
+export function alignClips(d: ProjectData, ids: string[], mode: 'start' | 'chain'): boolean {
+  const sel = d.clips.filter((c) => ids.includes(c.id) && c.track !== 'video').sort((a, b) => a.start - b.start);
+  if (sel.length < 2) return false;
+  const before = new Map(sel.map((c) => [c.id, c.start]));
+  let t = sel[0].start;
+  for (const c of sel) {
+    if (mode === 'start') c.start = sel[0].start;
+    else { c.start = t; t = clipEnd(c); }
+  }
+  const clash = sel.some((a) => d.clips.some((b) => b !== a && b.track === a.track && laneOf(b) === laneOf(a) && overlaps(a, b)));
+  if (clash) { for (const c of sel) c.start = before.get(c.id)!; return false; }
+  return true;
+}

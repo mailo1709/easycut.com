@@ -17,9 +17,12 @@ import { fmtTime } from '../format';
 import ClipView from './ClipView';
 import * as TK from '../../timeline/tracks';
 import TrackMenu from './TrackMenu';
+import { Icon } from '../../ui/icons';
+import { editMarker } from '../../store/timelineActions';
 
 const RULER_H = 22;
-const laneH = (k: TrackKind) => (k === 'video' ? 54 : 34);
+const SIZE_K = { S: 0.65, M: 1, L: 1.7 } as const;
+const laneH = (k: TrackKind, size?: 'S' | 'M' | 'L') => Math.round((k === 'video' ? 54 : 34) * SIZE_K[size ?? 'M']);
 const LONG_PRESS_MS = 380;
 const SHORT: Record<TrackKind, string> = { text: 'T', adjust: 'FX', overlay: 'O', video: 'V', voice: 'VO', music: 'M', sfx: 'SFX' };
 
@@ -228,7 +231,7 @@ export default function Timeline() {
     const st = useProject.getState();
     const o = cur.orig!;
     const info = sourceInfo(o);
-    const opts = { points: L.snapPoints(st.project!.data, st.time, o.id), tolerance: 12 / st.zoom, info };
+    const opts = { points: L.snapPoints(st.project!.data, st.time, o.id), tolerance: useUI.getState().snap ? 12 / st.zoom : 0, info };
     let snapped = false;
     const tl = useUI.getState().tool;
     const dx = timeAt(e.clientX) - cur.grab - o.start;
@@ -355,7 +358,11 @@ export default function Timeline() {
               </div>
             ))}
             {(project.data.markers ?? []).map((m) => (
-              <div key={m.id} className="absolute top-0 -translate-x-1/2 w-3 h-3 rotate-45 mt-1 pointer-events-none" style={{ left: m.t * zoom, background: m.color ?? '#facc15' }} title={m.label} data-testid="marker" />
+              <button key={m.id} className="absolute top-0 -translate-x-1/2 h-[22px] flex items-center gap-1 group" style={{ left: m.t * zoom }} title={m.label} data-testid="marker" aria-label={`Marker: ${m.label ?? ''}`}
+                onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); editMarker(m.id); }}>
+                <span className="w-2.5 h-2.5 rotate-45 shrink-0" style={{ background: m.color ?? '#c9a74a' }} />
+                {m.label && !/^Marker \d+$/.test(m.label) && zoom > 20 && <span className="text-[10px] text-slate-300 bg-ink-900/90 px-1 rounded max-w-[140px] truncate" data-testid="marker-note">{m.label}</span>}
+              </button>
             ))}
           </div>
           {project.data.range && (project.data.range.in !== undefined || project.data.range.out !== undefined) && (
@@ -365,18 +372,27 @@ export default function Timeline() {
           {rows.map((tr) => {
             const ts = TK.trackState(project.data, tr.kind, tr.lane);
             const cs = clips.filter((c) => c.track === tr.kind && TK.laneOf(c) === tr.lane);
-            const h = !cs.length && tr.n === 1 && tr.kind !== 'video' ? 30 : laneH(tr.kind) + 6;
+            const lh = laneH(tr.kind, ts.size);
+            const h = !cs.length && tr.n === 1 && tr.kind !== 'video' && !ts.size ? 30 : lh + 6;
+            const gaps = tr.kind === 'video' || ts.locked ? [] : TK.findGaps(project.data, tr.kind, tr.lane, 0.2);
             const name = ts.name || (tr.n > 1 || tr.lane > 0 ? `${tr.label} ${tr.lane + 1}` : tr.label);
             return (
               <div key={`${tr.kind}:${tr.lane}`} data-row={`${tr.kind}:${tr.lane}`} className={`relative border-b border-ink-800 ${lifted ? 'bg-ink-900/60' : ''} ${ts.hidden ? 'opacity-40' : ''} ${ts.locked ? 'bg-[repeating-linear-gradient(135deg,transparent_0_8px,rgba(255,255,255,0.03)_8px_16px)]' : ''}`} style={{ height: h, marginLeft: -pad, width: `calc(100% + ${pad * 2}px)` }}>
-                <button className="sticky left-0 z-[25] float-left w-[30px] sm:w-[96px] h-full flex flex-col sm:flex-row sm:justify-start sm:px-1.5 items-center justify-center gap-0.5 sm:gap-1 bg-ink-900 border-r border-ink-700 text-[9px] sm:text-[11px] font-bold overflow-hidden" style={{ color: tr.color }} title={name} aria-label={`Spur ${name}`}
+                <button className="sticky left-0 z-[25] float-left w-[30px] sm:w-[96px] h-full flex flex-col sm:flex-row sm:justify-start sm:px-1.5 items-center justify-center gap-0.5 sm:gap-1 bg-ink-900 border-r border-ink-700 text-[9px] sm:text-[11px] font-medium tracking-wide text-slate-400 hover:text-slate-200 hover:bg-ink-800 transition-colors overflow-hidden" style={{ boxShadow: `inset 2px 0 0 ${tr.color}` }} title={name} aria-label={`Spur ${name}`}
                   onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setTrackMenu({ kind: tr.kind, lane: tr.lane, x: e.clientX, y: e.clientY }); }} data-testid={`track-${tr.kind}-${tr.lane}`}>
                   <span className="sm:hidden">{`${SHORT[tr.kind]}${tr.lane + 1}`}</span>
                   <span className="hidden sm:inline truncate min-w-0">{name}</span>
-                  {(ts.locked || ts.hidden || ts.muted) && <span className="leading-none shrink-0">{ts.locked ? '🔒' : ''}{ts.hidden ? '🚫' : ''}{ts.muted ? '🔇' : ''}</span>}
+                  {(ts.locked || ts.hidden || ts.muted) && <span className="leading-none shrink-0 flex gap-0.5 text-slate-500">{ts.locked && <Icon id="lock" size={11} />}{ts.hidden && <Icon id="hidden" size={11} />}{ts.muted && <Icon id="muted" size={11} />}</span>}
                 </button>
+                {gaps.map((gp) => (
+                  <button key={gp.start} className="absolute z-[6] top-1 bottom-1 rounded border border-dashed border-ink-500/70 bg-ink-800/30 hover:bg-ink-700/50 text-[10px] text-slate-500 grid place-items-center overflow-hidden" style={{ left: pad + gp.start * zoom, width: Math.max(4, (gp.end - gp.start) * zoom) }}
+                    title={`Lücke ${(gp.end - gp.start).toFixed(1)} s – antippen zum Schließen`} aria-label="Lücke schließen" data-testid="gap"
+                    onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); useProject.getState().commit((d) => { const n = TK.closeGap(d, tr.kind, tr.lane, gp.start); if (n) toast(`Lücke (${n.toFixed(1)} s) geschlossen`, 'ok'); }); }}>
+                    {(gp.end - gp.start) * zoom > 40 ? '⇤ schließen' : ''}
+                  </button>
+                ))}
                 {cs.map((c) => (
-                  <ClipView key={c.id} c={c} zoom={zoom} left={pad + c.start * zoom} lane={0} h={laneH(tr.kind)} color={tr.color} selected={c.id === selectedId || selectedIds.includes(c.id)} lifted={c.id === lifted} />
+                  <ClipView key={c.id} c={c} zoom={zoom} left={pad + c.start * zoom} lane={0} h={lh} color={tr.color} selected={c.id === selectedId || selectedIds.includes(c.id)} lifted={c.id === lifted} />
                 ))}
               </div>
             );

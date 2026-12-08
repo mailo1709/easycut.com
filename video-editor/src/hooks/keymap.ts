@@ -40,6 +40,7 @@ export const ACTIONS: KeyAction[] = [
   { id: 'deselect', group: 'Schnitt', label: 'Auswahl aufheben', keys: ['escape'], run: () => { st().select(null); useUI.getState().setMulti(false); useUI.getState().setTool('select'); } },
   { id: 'marker', group: 'Marker', label: 'Marker setzen', keys: ['m'], run: () => addMarker() },
   { id: 'markerRemove', group: 'Marker', label: 'Marker entfernen', keys: ['shift+m'], run: () => removeMarkerAt() },
+  { id: 'snap', group: 'Schnitt', label: 'Einrasten an/aus', keys: ['shift+s'], run: () => { const on = !useUI.getState().snap; useUI.getState().setSnap(on); toast(on ? 'Einrasten an' : 'Einrasten aus'); } },
   { id: 'in', group: 'Marker', label: 'In-Punkt', keys: ['i'], run: () => setRangePoint('in') },
   { id: 'out', group: 'Marker', label: 'Out-Punkt', keys: ['o'], run: () => setRangePoint('out') },
   { id: 'clearRange', group: 'Marker', label: 'In/Out entfernen', keys: ['alt+x'], run: () => clearRange() },

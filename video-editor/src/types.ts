@@ -41,6 +41,8 @@ export interface Asset {
   license?: string;
   licenseUrl?: string;
   favorite: 0 | 1;
+  /** Technische Daten aus der Datei (Bildrate, Codec, HDR/Log, Gerät/Objektiv) */
+  tech?: { fps?: number; codec?: string; hdr?: string | null; dolbyVision?: boolean; logGuess?: boolean; model?: string; lens?: string; summary: string };
   pack?: string;
   size?: number;
   createdAt: number;
@@ -50,14 +52,15 @@ export interface Asset {
 /** adjust = Effekt-Spur (Einstellungsebene): wirkt auf alles, was darunter liegt */
 export type TrackKind = 'video' | 'overlay' | 'text' | 'adjust' | 'voice' | 'music' | 'sfx';
 
+// Gedämpfte Spurfarben (unterscheidbar, aber nicht grell – wie in Profi-Schnittprogrammen)
 export const TRACKS: { kind: TrackKind; label: string; color: string; audio: boolean }[] = [
-  { kind: 'text', label: 'Text', color: '#a78bfa', audio: false },
-  { kind: 'adjust', label: 'Effekte', color: '#e2e8f0', audio: false },
-  { kind: 'overlay', label: 'Overlay', color: '#f472b6', audio: false },
-  { kind: 'video', label: 'Video/Bild', color: '#22d3ee', audio: false },
-  { kind: 'voice', label: 'Voiceover', color: '#f59e0b', audio: true },
-  { kind: 'music', label: 'Musik', color: '#34d399', audio: true },
-  { kind: 'sfx', label: 'Sounds', color: '#60a5fa', audio: true },
+  { kind: 'text', label: 'Text', color: '#8f86b8', audio: false },
+  { kind: 'adjust', label: 'Effekte', color: '#9a9ca3', audio: false },
+  { kind: 'overlay', label: 'Overlay', color: '#ad8597', audio: false },
+  { kind: 'video', label: 'Video/Bild', color: '#7c9db0', audio: false },
+  { kind: 'voice', label: 'Voiceover', color: '#b89a68', audio: true },
+  { kind: 'music', label: 'Musik', color: '#78a58f', audio: true },
+  { kind: 'sfx', label: 'Sounds', color: '#8191b3', audio: true },
 ];
 
 export type TransitionType =
@@ -227,6 +230,8 @@ export interface Clip {
   kenBurns?: KenBurnsPreset;
   shake?: number; // 0..1
   fit?: 'cover' | 'contain';
+  /** Eigenes Seitenverhältnis dieser Szene (z. B. 16:9 im 9:16-Projekt), Rest mit Unschärfe/Farbe gefüllt. Nicht-destruktiv. */
+  frame?: ClipFrame;
   opacity?: number;
   blend?: 'normal' | 'screen' | 'multiply' | 'add';
   /** Visueller Effekt (siehe engine/effects.ts) */
@@ -288,6 +293,8 @@ export interface Clip {
 /** Einstellungen einer Spur (Schlüssel: „Art:Nummer“, z. B. „overlay:1“) */
 export interface TrackState {
   locked?: boolean; hidden?: boolean; muted?: boolean; name?: string;
+  /** Spurhöhe: klein, normal, groß */
+  size?: 'S' | 'M' | 'L';
   /** Mischpult: Lautstärke der Spur (Faktor, 1 = 0 dB), Balance (−1 links … +1 rechts), Solo */
   gain?: number; pan?: number; solo?: boolean;
   /** Kompressor der Spur (dB, Verhältnis, Sekunden, Aufholverstärkung dB) */
@@ -359,3 +366,5 @@ export function emptyProjectData(): ProjectData {
 
 export const uid = () =>
   (crypto as any).randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+export interface ClipFrame { aspect: number; bg: 'blur' | 'color' | 'none'; color?: string }
