@@ -27,6 +27,8 @@ export const SAFE_ZONES: Record<SafePlatform, { label: string; top: number; bott
 /** Aktuell gewählte Plattform (live-Bindung; per setSafePlatform umschaltbar) */
 export let SAFE = SAFE_ZONES.tiktok;
 export function setSafePlatform(p: SafePlatform) { SAFE = SAFE_ZONES[p]; }
+/** Kurz mit den Sicherheitsbereichen einer anderen Plattform rechnen (z. B. Export-Kopie für Reels), danach zurück */
+export function withSafe<T>(p: SafePlatform, fn: () => T): T { const prev = SAFE; SAFE = SAFE_ZONES[p]; try { return fn(); } finally { SAFE = prev; } }
 const MIN_TEXT = { title: 64, subtitle: 44 };
 const SLIVER = 0.15;
 

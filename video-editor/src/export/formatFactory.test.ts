@@ -39,7 +39,7 @@ describe('Format-Fabrik', () => {
     ] };
     const orig = JSON.stringify(d);
     const centers = new Map([['free', [{ t: 0, u: 0.8, v: 0.5 }]], ['moving', [{ t: 0, u: 0.8, v: 0.5 }]], ['fit', [{ t: 0, u: 0.8, v: 0.5 }]]]);
-    const r = variantData(d, F('9:16'), { follow: true, safeText: true }, centers, () => 16 / 9);
+    const r = variantData(d, F('tiktok'), { follow: true, safeText: true }, centers, () => 16 / 9);
     expect(r.data.width).toBe(1080); expect(r.data.height).toBe(1920);
     expect(r.reframed).toBe(1);
     expect(r.data.clips.find((c) => c.id === 'free')!.keyframes![0].x).toBeLessThan(0.5);
@@ -50,5 +50,11 @@ describe('Format-Fabrik', () => {
     expect(canReframe(d.clips[3])).toBe(false);
     // Querformat: Texte bleiben
     expect(variantData(d, F('16:9'), { follow: false, safeText: true }, centers, () => 16 / 9).texts).toBe(0);
+  });
+  it('Plattformen: Reels schiebt Text höher als TikTok (größere Bedienleiste unten)', () => {
+    const d = { ...emptyProjectData(), width: 1080, height: 1920, clips: [{ ...v('t'), track: 'text', assetId: undefined, text: { ...defaultText('title', 'Hallo'), y: 0.78 } } as Clip] };
+    const y = (id: string) => variantData(d, F(id), { follow: false, safeText: true }, new Map(), () => 9 / 16).data.clips[0].text!.y;
+    expect(y('reels')).toBeLessThan(y('tiktok'));
+    expect(y('tiktok')).toBeCloseTo(0.72, 5);
   });
 });

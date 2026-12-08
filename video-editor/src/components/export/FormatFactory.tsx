@@ -12,7 +12,7 @@ import { fmtBytes } from '../../storage/persist';
 import { toast } from '../../store/uiStore';
 import { requestStill } from '../../engine/player';
 
-type Done = { f: FactoryFormat; blob: Blob; url: string; reframed: number; texts: number; seconds: number };
+type Done = { f: FactoryFormat; blob: Blob; url: string; reframed: number; texts: number; seconds: number; same?: string };
 
 export default function FormatFactory({ short, fps, codec, bitrateMode, bitrateFor, onBusy, onPreview }: {
   short: number; fps: number; codec: 'h264' | 'hevc'; bitrateMode?: BitrateMode;
@@ -22,8 +22,10 @@ export default function FormatFactory({ short, fps, codec, bitrateMode, bitrateF
 }) {
   const project = useProject((s) => s.project)!;
   const d = project.data;
-  const cur = FACTORY_FORMATS.find((f) => Math.abs(f.w / f.h - d.width / d.height) < 0.02)?.id;
-  const [sel, setSel] = useState<string[]>(() => FACTORY_FORMATS.filter((f) => f.id !== cur && f.id !== '4:5').map((f) => f.id));
+  const sameShape = (f: FactoryFormat) => Math.abs(f.w / f.h - d.width / d.height) < 0.02;
+  // Vorschau nur, wenn sich etwas ändert: anderes Format oder eigene Sicherheitszone (Hochformat)
+  const canPreview = (f: FactoryFormat) => !sameShape(f) || !!f.safe;
+  const [sel, setSel] = useState<string[]>(() => ['tiktok', 'reels', 'shorts', '16:9']);
   const [follow, setFollow] = useState(true);
   const [safeText, setSafeText] = useState(true);
   const [busy, setBusy] = useState<{ p: number; label: string } | null>(null);
@@ -65,9 +67,18 @@ export default function FormatFactory({ short, fps, codec, bitrateMode, bitrateF
     const out: Done[] = [];
     try {
       const centers = await people(signal);
+      const rendered = new Map<string, Done>();
       for (let i = 0; i < list.length; i++) {
         const f = list[i];
         const v = buildVariant(d, f, { follow, safeText }, centers);
+        // Gleiches Ergebnis wie ein schon gerendertes Format (z. B. TikTok = Shorts ohne Texte) → nicht nochmal rechnen
+        const key = JSON.stringify(v.data);
+        const twin = rendered.get(key);
+        if (twin) {
+          out.push({ ...twin, f, url: URL.createObjectURL(twin.blob), reframed: v.reframed, texts: v.texts, seconds: 0, same: twin.f.label });
+          setDone([...out]);
+          continue;
+        }
         const { W, H } = exportDims(f.w, f.h, short);
         const base = 0.3 + (0.7 * i) / list.length, span = 0.7 / list.length;
         const br = bitrateFor(W, H) * (codec === 'hevc' ? 0.6 : 1);
@@ -75,10 +86,12 @@ export default function FormatFactory({ short, fps, codec, bitrateMode, bitrateF
           bitrate: br, short, fps, codec, bitrateMode, signal,
           onProgress: (p, label) => setBusy({ p: base + p * span, label: `${f.label} (${i + 1}/${list.length}): ${label}` }),
         });
-        const name = `${project.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim() || 'video'} ${f.id.replace(':', 'x')}.mp4`;
+        const name = `${project.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim() || 'video'} ${f.label} ${f.hint.replace(':', 'x')}.mp4`;
         writeFile(`exports/${name}`, r.blob).catch(() => {});
         addLog({ project: project.name, kind: 'format', ok: true, W, H, fps, codec, mode: bitrateMode ?? 'variable', bitrate: br, seconds: r.seconds, duration: projectDuration(v.data), bytes: r.blob.size, method: r.method, file: `exports/${name}` });
-        out.push({ f, blob: r.blob, url: URL.createObjectURL(r.blob), reframed: v.reframed, texts: v.texts, seconds: r.seconds });
+        const item = { f, blob: r.blob, url: URL.createObjectURL(r.blob), reframed: v.reframed, texts: v.texts, seconds: r.seconds };
+        rendered.set(key, item);
+        out.push(item);
         setDone([...out]);
       }
       toast(`${out.length} Formate fertig`, 'ok');
@@ -92,24 +105,24 @@ export default function FormatFactory({ short, fps, codec, bitrateMode, bitrateF
   };
 
   const save = async (x: Done) => {
-    const name = `${project.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim() || 'video'} ${x.f.id.replace(':', 'x')}.mp4`;
+    const name = `${project.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim() || 'video'} ${x.f.label} ${x.f.hint.replace(':', 'x')}.mp4`;
     const file = new File([x.blob], name, { type: 'video/mp4' });
     try { if ((navigator as any).canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e: any) { if (e?.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = x.url; a.download = name; a.click();
   };
 
   return (
-    <details className="rounded-xl bg-ink-900 px-3 py-2" data-testid="format-factory">
-      <summary className="text-sm cursor-pointer">🏭 <b>Format-Fabrik</b> <span className="text-slate-400 text-xs">– mehrere Formate auf einmal</span></summary>
+    <details open className="rounded-xl bg-ink-900 px-3 py-2" data-testid="format-factory">
+      <summary className="text-sm cursor-pointer">🏭 <b>Alle Plattformen auf einmal</b> <span className="text-slate-400 text-xs">– TikTok, Reels, Shorts, YouTube …</span></summary>
       <div className="flex flex-col gap-2.5 pt-2">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {FACTORY_FORMATS.map((f) => {
             const on = sel.includes(f.id);
             return (
               <div key={f.id} className={`rounded-xl px-2.5 py-2 flex flex-col gap-1 ${on ? 'bg-accent/15 ring-1 ring-accent' : 'bg-ink-700'}`}>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-4 h-4" checked={on} disabled={!!busy} onChange={() => setSel(on ? sel.filter((x) => x !== f.id) : [...sel, f.id])} data-testid={`ff-${f.id}`} /> <b>{f.label}</b>{f.id === cur && <span className="text-[10px] text-slate-400">(jetzt)</span>}</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-4 h-4" checked={on} disabled={!!busy} onChange={() => setSel(on ? sel.filter((x) => x !== f.id) : [...sel, f.id])} data-testid={`ff-${f.id}`} /> <b>{f.label}</b>{sameShape(f) && <span className="text-[10px] text-slate-400">(jetzt {f.hint})</span>}</label>
                 <span className="text-[11px] text-slate-400">{f.hint}</span>
-                <button className="opt !min-h-[30px] !text-[11px]" disabled={!!busy || f.id === cur} onClick={() => preview(f)} data-testid={`ff-preview-${f.id}`}>👁 Ansehen</button>
+                <button className="opt !min-h-[30px] !text-[11px]" disabled={!!busy || !canPreview(f)} onClick={() => preview(f)} data-testid={`ff-preview-${f.id}`}>👁 Ansehen</button>
               </div>
             );
           })}
@@ -130,7 +143,7 @@ export default function FormatFactory({ short, fps, codec, bitrateMode, bitrateF
             {done.map((x) => (
               <div key={x.f.id} className="flex items-center gap-2 text-xs rounded-lg bg-ink-800 px-2 py-1.5" data-testid="ff-result">
                 <video src={x.url} muted playsInline className="w-12 bg-black rounded" style={{ aspectRatio: `${x.f.w}/${x.f.h}` }} />
-                <span className="flex-1 min-w-0"><b>{x.f.label}</b> · {fmtBytes(x.blob.size)} · {Math.round(x.seconds)} s{x.reframed ? ` · ${x.reframed}× Person verfolgt` : ''}{x.texts ? ` · ${x.texts} Text(e) verschoben` : ''}</span>
+                <span className="flex-1 min-w-0"><b>{x.f.label}</b> · {fmtBytes(x.blob.size)} · {x.same ? `gleich wie ${x.same}` : `${Math.round(x.seconds)} s`}{x.reframed ? ` · ${x.reframed}× Person verfolgt` : ''}{x.texts ? ` · ${x.texts} Text(e) verschoben` : ''}</span>
                 <button className="opt !min-h-[32px] !text-xs" onClick={() => save(x)} data-testid={`ff-save-${x.f.id}`}>📲 Sichern</button>
               </div>
             ))}
