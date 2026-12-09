@@ -1,13 +1,13 @@
 import { deadlines } from '../../workspace/workspaceCore';
 // Startseite: alle Bereiche, Projektverwaltung, Absturz-Wiederherstellung
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../ui/icons';
 import { db } from '../../db/db';
 import { useLive } from '../../hooks/useLive';
 import { lastOpenProject, markOpen, useProject } from '../../store/projectStore';
 import { importProjectPackage } from '../../library/projectPackage';
 import { useUI, toast } from '../../store/uiStore';
-import { APP_VERSION } from '../../pwa';
+import { APP_VERSION, onSwState, applyUpdate, STARTED_AT } from '../../pwa';
 import StorageBadge from '../StorageBadge';
 import LibraryManager from '../LibraryManager';
 import LibraryPanel from '../LibraryPanel';
@@ -28,6 +28,12 @@ export default function Home() {
   const counts = useLive(async () => ({ assets: await db.assets.count(), planned: await db.posts.where('status').equals('planned').count(), due: deadlines(await db.work.toArray()).filter((d) => d.days <= 3).length }), [], { assets: 0, planned: 0, due: 0 });
   const [sheet, setSheet] = useState<Sheet>(null);
   const [tab, setTab] = useState<'active' | 'archive'>('active');
+  // Neue Version direkt nach dem Öffnen (Startseite, noch nichts begonnen) → automatisch aktivieren,
+  // statt auf einen Knopf zu warten, den man leicht übersieht
+  useEffect(() => {
+    const off = onSwState((s) => { if (s.needRefresh && Date.now() - STARTED_AT < 20000) { toast('Neue Version wird aktiviert …', 'info'); applyUpdate(); } });
+    return () => { off(); };
+  }, []);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'updated' | 'name' | 'created'>('updated');
   const [crashId, setCrashId] = useState(() => lastOpenProject());

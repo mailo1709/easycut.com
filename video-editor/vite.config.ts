@@ -24,6 +24,8 @@ if (existsSync(MP)) {
 export default defineConfig({
   plugins: [
     react(),
+    // version.json: wird NICHT vorab gecacht → die App kann online nachsehen, ob es eine neuere Version gibt
+    { name: 'version-json', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, date: buildDate }) }); } },
     VitePWA({
       // „prompt“: neue Version wird im Hintergrund geladen, aktiviert sich aber erst auf Knopfdruck
       registerType: 'prompt',

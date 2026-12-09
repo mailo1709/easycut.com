@@ -3,6 +3,7 @@ import Modal from '../Modal';
 import { storageInfo, requestPersist, fmtBytes, type StorageInfo } from '../../storage/persist';
 import { hapticsEnabled } from '../../ui/haptics';
 import { APP_VERSION, BUILD_DATE } from '../../pwa';
+import UpdateCheck from './UpdateCheck';
 import { db } from '../../db/db';
 import { toast } from '../../store/uiStore';
 import StorageOverview from './StorageOverview';
@@ -31,6 +32,7 @@ export default function SettingsModal({ onClose, onLibrary }: { onClose: () => v
           <div><div className="text-sm font-semibold">Tastenkürzel (Magic Keyboard)</div><div className="text-[11px] text-slate-400">Alle Kürzel ansehen und frei belegen</div></div>
           <button className="opt" onClick={() => setKeys(true)} data-testid="open-keys">⌨️ Tastatur</button>
         </section>
+        <UpdateCheck />
         <section className="flex flex-col gap-1.5">
           <div className="label">Sicherung</div>
           <button className="opt self-start" onClick={() => { onClose(); onLibrary(); }}>Sicherung erstellen / wiederherstellen → Data Center</button>
