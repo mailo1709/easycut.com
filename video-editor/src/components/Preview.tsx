@@ -7,6 +7,7 @@ import { useUI, toast } from '../store/uiStore';
 import { SAFE_ZONES, type SafePlatform } from '../ai/doctor';
 import { updateText } from '../store/actions';
 import { previewDragHandler } from './previewDrag';
+import TransformOverlay from './TransformOverlay';
 import { useColor, scopeTap } from '../color/colorStore';
 
 /** Vorschau-Auflösung: kurze Seite 720 px, lange Seite passend zum Projektformat */
@@ -168,6 +169,7 @@ export default function Preview() {
             </>
           )}
           {winEdit && sel?.grade?.window && <WindowOverlay c={sel} W={size.w} H={size.h} />}
+          {!winEdit && !picking && !compare && sel && !sel.text && (sel.track === 'video' || sel.track === 'overlay') && <TransformOverlay c={sel} W={size.w} H={size.h} />}
           {picking && <div className="absolute bottom-2 inset-x-2 text-center text-xs py-1 rounded bg-black/70 pointer-events-none" data-testid="pick-hint">💧 Tippe auf die Farbe, die du ändern willst</div>}
           {err && <div className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-hot">{err}</div>}
         </div>

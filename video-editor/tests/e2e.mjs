@@ -598,6 +598,49 @@ try {
   await page.click('[data-testid=aspect-9\\:16]');
   await closePanel();
 
+  step('Griffe in der Vorschau: Größe, Drehen, Zuschneiden, Keyframes');
+  {
+    const tErr0 = pageErrors.length;
+    await page.keyboard.press('Home');
+    await selectClip(page.locator('[data-testid=clip-overlay]').first());
+    const ovId = (await saved()).clips.find((c) => c.track === 'overlay')?.id;
+    // Abspielkopf in den Overlay-Clip
+    const ovc = (await saved()).clips.find((c) => c.id === ovId);
+    for (let i = 0; i < Math.round((ovc.start + 0.2) * 30); i++) await page.keyboard.press('ArrowRight');
+    await page.waitForSelector('[data-testid=transform-overlay]', { timeout: 5000 });
+    const before = JSON.stringify((await saved()).clips.find((c) => c.id === ovId));
+    const cur = () => saved().then((d) => d.clips.find((c) => c.id === ovId));
+    const dragBy = async (sel, dx, dy) => { const b = await page.locator(sel).boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 }); await page.mouse.move(x + dx, y + dy, { steps: 3 }); await page.mouse.up(); await sleep(200); };
+    const s0 = (await cur()).transform?.scale ?? 1;
+    await dragBy('[data-testid=tf-scale-3]', 30, 30);
+    let c1 = await cur();
+    (c1.transform?.scale ?? 1) > s0 ? ok(`Ecke ziehen vergrößert (${s0} → ${c1.transform.scale})`) : fail('Größe ' + JSON.stringify(c1.transform));
+    await dragBy('[data-testid=tf-rotate]', 60, 0);
+    c1 = await cur();
+    Math.abs(c1.transform?.rotation ?? 0) > 5 ? ok(`Drehknopf dreht (${c1.transform.rotation}°)`) : fail('Drehen ' + JSON.stringify(c1.transform));
+    await page.screenshot({ path: out + `${DEVICE}-transform.png` });
+    await page.click('[data-testid=kf-set]');
+    c1 = await cur();
+    c1.keyframes?.length === 1 && c1.keyframes[0].ease === 'smooth' ? ok('◆ Keyframe gesetzt (weiche Kurve)') : fail('Keyframe ' + JSON.stringify(c1.keyframes));
+    for (let i = 0; i < 15; i++) await page.keyboard.press('ArrowRight');
+    await dragBy('[data-testid=tf-scale-3]', -25, -25);
+    c1 = await cur();
+    c1.keyframes?.length === 2 && c1.keyframes[1].scale < c1.keyframes[0].scale ? ok('Zweiter Punkt durch Ziehen an anderer Stelle → Animation') : fail('Keyframe 2 ' + JSON.stringify(c1.keyframes));
+    await page.click('[data-testid=kf-prev]'); await sleep(200);
+    (await page.locator('[data-testid=kf-del]').count()) ? ok('◀ springt zum vorigen Keyframe') : fail('Keyframe-Sprung');
+    await page.click('[data-testid=tf-crop]');
+    await dragBy('[data-testid=tf-crop-l]', 25, 0);
+    c1 = await cur();
+    (c1.crop?.l ?? 0) > 0.02 ? ok(`Zuschneiden an der Kante (links ${(c1.crop.l * 100).toFixed(0)} %)`) : fail('Zuschneiden ' + JSON.stringify(c1.crop));
+    await page.screenshot({ path: out + `${DEVICE}-crop.png` });
+    await page.click('[data-testid=tf-crop]');
+    let n = 0;
+    for (; n < 10 && JSON.stringify(await cur()) !== before; n++) { await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await sleep(150); }
+    JSON.stringify(await cur()) === before ? ok(`Alles rückgängig (${n} Schritte)`) : fail('Rückgängig der Griffe');
+    pageErrors.length === tErr0 ? ok('Griffe ohne Fehler') : fail('Fehler: ' + pageErrors.slice(tErr0).join(' | '));
+    await page.keyboard.press('Home');
+  }
+
   step('Klang: Equalizer, Hall, Echo, Verzerrung, Stereo/Mono, Lautstärke-Verlauf');
   const errsBefore = pageErrors.length;
   await selectClip(page.locator('[data-testid=clip-voice]').first());
