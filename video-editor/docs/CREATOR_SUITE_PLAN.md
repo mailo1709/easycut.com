@@ -274,3 +274,9 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
 - **Einstellungen → App-Version → „Nach Update suchen“** vergleicht Gerät und online, stößt den Service Worker an und bietet „Jetzt aktualisieren“ bzw., wenn das Update nicht ankommt, **„Neu installieren“** (entfernt nur Service Worker + App-Cache und lädt frisch; Projekte, Medien, Stimmen und KI-Modelle bleiben).
 - Liegt direkt nach dem Öffnen (Startseite, ≤ 20 s) eine neue Version bereit, wird sie automatisch aktiviert.
 - Test: `node tests/update-e2e.mjs`.
+
+### Griffe in der Vorschau + Keyframe-Leiste
+- Bild/Video/Overlay auswählen → in der Vorschau erscheint ein Rahmen: **Ecken ziehen = Größe** (rastet bei 100 % ein), **↻ = Drehen** (rastet bei 0°/90° ein), **Mitte ziehen = Verschieben** (wie bisher).
+- **✂︎ Zuschneiden**: Kanten-Griffe schneiden links/rechts/oben/unten ab (gleiche Werte wie Bearbeiten → Zuschneiden).
+- **Keyframe-Leiste** unten im Bild: ◆ setzen/aktualisieren (neue Punkte mit weicher Kurve), ◀ ▶ zum vorigen/nächsten Punkt springen, ✕ löschen. Sobald ein Punkt existiert, setzt jedes Ziehen am Abspielkopf automatisch einen weiteren → Animation.
+- Griffe bleiben immer im sichtbaren Bild (auch bei bildfüllenden Clips); in der schmalen Hochformat-Vorschau zeigt die Leiste nur Symbole.

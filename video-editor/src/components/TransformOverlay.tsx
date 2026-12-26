@@ -101,34 +101,42 @@ export default function TransformOverlay({ c, W, H }: { c: Clip; W: number; H: n
 
   const H_ = 'absolute w-4 h-4 -ml-2 -mt-2 rounded-full bg-white shadow-[0_1px_6px_rgba(0,0,0,.45)] ring-2 ring-black/10 touch-none transition-transform active:scale-125';
   const E_ = 'absolute bg-white/95 rounded-full shadow-[0_1px_6px_rgba(0,0,0,.45)] touch-none';
+  // Griff-Positionen im (gedrehten) Rahmen, aber immer im sichtbaren Bild – sonst wären sie bei
+  // bildfüllenden Clips in den Ecken der Vorschau nicht greifbar
+  const ang = (tr.rotation * Math.PI) / 180;
+  const at = (lx: number, ly: number) => {
+    const x = cx + lx * Math.cos(ang) - ly * Math.sin(ang), y = cy + lx * Math.sin(ang) + ly * Math.cos(ang);
+    return { left: Math.max(14, Math.min(W - 14, x)), top: Math.max(14, Math.min(H - 54, y)) }; // unten Platz für die Leiste
+  };
+  const wide = W >= 360; // schmale Hochformat-Vorschau: nur Symbole
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
+  const edges = [['l', -1, 0], ['r', 1, 0], ['t', 0, -1], ['b', 0, 1]] as const;
   return (
     <div ref={ref} className="absolute inset-0 pointer-events-none" data-testid="transform-overlay" onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       <div className="absolute" style={{ left: cx, top: cy, width: w, height: h, transform: `translate(-50%, -50%) rotate(${tr.rotation}deg)` }}>
         <div className={`absolute inset-0 rounded-[3px] ${cropMode ? 'border-2 border-dashed border-white/90' : 'border-[1.5px] border-white/80'} shadow-[0_0_0_1px_rgba(0,0,0,.25)] transition-colors duration-200`} />
-        {!cropMode && (['0% 0%', '100% 0%', '0% 100%', '100% 100%'] as const).map((p, i) => {
-          const [lx, ly] = p.split(' ');
-          return <div key={p} className={`${H_} pointer-events-auto cursor-nwse-resize`} style={{ left: lx, top: ly }} data-testid={`tf-scale-${i}`}
-            onPointerDown={(e) => { const [px, py] = pt(e); start({ kind: 'scale', d0: Math.max(8, Math.hypot(px - cx, py - cy)), s0: tr })(e); }} onPointerMove={move} onPointerUp={end} />;
-        })}
-        {!cropMode && <>
-          <div className="absolute left-1/2 -top-7 w-px h-5 bg-white/70" />
-          <div className={`${H_} pointer-events-auto cursor-grab grid place-items-center text-[9px] text-black`} style={{ left: '50%', top: -28 }} data-testid="tf-rotate" title="Drehen (rastet bei 0°/90° ein)"
-            onPointerDown={(e) => { const [px, py] = pt(e); start({ kind: 'rotate', a0: Math.atan2(py - cy, px - cx), s0: tr })(e); }} onPointerMove={move} onPointerUp={end}>↻</div>
-        </>}
-        {cropMode && ([['l', '0%', '50%', 'w-1.5 h-8 -ml-[3px] -mt-4'], ['r', '100%', '50%', 'w-1.5 h-8 -ml-[3px] -mt-4'], ['t', '50%', '0%', 'h-1.5 w-8 -mt-[3px] -ml-4'], ['b', '50%', '100%', 'h-1.5 w-8 -mt-[3px] -ml-4']] as const).map(([edge, l, t, cls]) => (
-          <div key={edge} className={`${E_} ${cls} pointer-events-auto ${edge === 'l' || edge === 'r' ? 'cursor-ew-resize' : 'cursor-ns-resize'}`} style={{ left: l, top: t }} data-testid={`tf-crop-${edge}`}
-            onPointerDown={(e) => { const [px, py] = pt(e); start({ kind: 'crop', edge, px, py, c0: { ...(c.crop ?? NO_CROP) } })(e); }} onPointerMove={move} onPointerUp={end} />
-        ))}
       </div>
+      {!cropMode && corners.map(([sx, sy], i) => (
+        <div key={i} className={`${H_} pointer-events-auto cursor-nwse-resize`} style={at((sx * w) / 2, (sy * h) / 2)} data-testid={`tf-scale-${i}`}
+          onPointerDown={(e) => { const [px, py] = pt(e); start({ kind: 'scale', d0: Math.max(8, Math.hypot(px - cx, py - cy)), s0: tr })(e); }} onPointerMove={move} onPointerUp={end} />
+      ))}
+      {!cropMode && (
+        <div className={`${H_} !w-6 !h-6 !-ml-3 !-mt-3 pointer-events-auto cursor-grab grid place-items-center text-[12px] text-black`} style={at(0, -h / 2 - 26)} data-testid="tf-rotate" title="Drehen (rastet bei 0°/90° ein)"
+          onPointerDown={(e) => { const [px, py] = pt(e); start({ kind: 'rotate', a0: Math.atan2(py - cy, px - cx), s0: tr })(e); }} onPointerMove={move} onPointerUp={end}>↻</div>
+      )}
+      {cropMode && edges.map(([edge, sx, sy]) => (
+        <div key={edge} className={`${E_} ${sx ? 'w-2 h-9 -ml-1 -mt-[18px] cursor-ew-resize' : 'h-2 w-9 -mt-1 -ml-[18px] cursor-ns-resize'} pointer-events-auto`} style={at((sx * w) / 2, (sy * h) / 2)} data-testid={`tf-crop-${edge}`}
+          onPointerDown={(e) => { const [px, py] = pt(e); start({ kind: 'crop', edge, px, py, c0: { ...(c.crop ?? NO_CROP) } })(e); }} onPointerMove={move} onPointerUp={end} />
+      ))}
       {/* Keyframe-Leiste unten in der Vorschau */}
-      <div className="absolute left-1/2 -translate-x-1/2 bottom-2 pointer-events-auto flex items-center gap-1 rounded-full bg-black/60 backdrop-blur-md px-1.5 py-1 text-[11px] text-white shadow-lg" data-testid="kf-bar">
+      <div className="absolute left-1/2 -translate-x-1/2 bottom-2 pointer-events-auto flex items-center gap-0.5 whitespace-nowrap rounded-full bg-black/60 backdrop-blur-md px-1.5 py-1 text-[11px] text-white shadow-lg" data-testid="kf-bar">
         <button className="w-7 h-7 rounded-full hover:bg-white/15 disabled:opacity-30 transition" disabled={!prev} onClick={() => prev && jump(prev.t)} aria-label="Voriger Keyframe" data-testid="kf-prev">◀</button>
-        <button className={`h-7 px-2.5 rounded-full transition ${onKey ? 'bg-amber-300 text-black' : 'hover:bg-white/15'}`} onClick={setKey} data-testid="kf-set" title="Aktuelle Position/Größe/Drehung als Keyframe merken">◆ {onKey ? 'Keyframe' : 'Keyframe setzen'}</button>
+        <button className={`h-7 min-w-7 px-2 rounded-full transition ${onKey ? 'bg-amber-300 text-black' : 'hover:bg-white/15'}`} onClick={setKey} data-testid="kf-set" title="Aktuelle Position/Größe/Drehung als Keyframe merken" aria-label="Keyframe setzen">◆{wide && <span className="ml-1">{onKey ? 'Keyframe' : 'Keyframe setzen'}</span>}</button>
         <button className="w-7 h-7 rounded-full hover:bg-white/15 disabled:opacity-30 transition" disabled={!next} onClick={() => next && jump(next.t)} aria-label="Nächster Keyframe" data-testid="kf-next">▶</button>
         {onKey && <button className="w-7 h-7 rounded-full hover:bg-white/15 transition" onClick={delKey} aria-label="Keyframe löschen" data-testid="kf-del">✕</button>}
         <span className="w-px h-4 bg-white/25 mx-0.5" />
-        <button className={`h-7 px-2.5 rounded-full transition ${cropMode ? 'bg-white text-black' : 'hover:bg-white/15'}`} onClick={() => setCropMode(!cropMode)} data-testid="tf-crop" title="Zuschneiden: an den Kanten ziehen">✂︎ {cropMode ? 'Fertig' : 'Zuschneiden'}</button>
-        {keys.length > 0 && <span className="px-1.5 text-white/60 tabular-nums" data-testid="kf-count">{keys.length} ◆</span>}
+        <button className={`h-7 min-w-7 px-2 rounded-full transition ${cropMode ? 'bg-white text-black' : 'hover:bg-white/15'}`} onClick={() => setCropMode(!cropMode)} data-testid="tf-crop" title="Zuschneiden: an den Kanten ziehen" aria-label="Zuschneiden">{cropMode ? '✓' : '✂︎'}{wide && <span className="ml-1">{cropMode ? 'Fertig' : 'Zuschneiden'}</span>}</button>
+        {keys.length > 0 && wide && <span className="px-1.5 text-white/60 tabular-nums" data-testid="kf-count">{keys.length} ◆</span>}
       </div>
     </div>
   );

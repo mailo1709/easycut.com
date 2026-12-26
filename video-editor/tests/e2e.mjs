@@ -603,11 +603,18 @@ try {
     const tErr0 = pageErrors.length;
     await page.keyboard.press('Home');
     await selectClip(page.locator('[data-testid=clip-overlay]').first());
-    const ovId = (await saved()).clips.find((c) => c.track === 'overlay')?.id;
+    const ovId = await page.locator('[data-testid=clip-overlay]').first().getAttribute('data-clip');
     // Abspielkopf in den Overlay-Clip
     const ovc = (await saved()).clips.find((c) => c.id === ovId);
-    for (let i = 0; i < Math.round((ovc.start + 0.2) * 30); i++) await page.keyboard.press('ArrowRight');
-    await page.waitForSelector('[data-testid=transform-overlay]', { timeout: 5000 });
+    await page.keyboard.press('Home');
+    for (let i = 0; i < Math.floor(ovc.start); i++) await page.keyboard.press('Shift+ArrowRight');
+    for (let i = 0; i < Math.round((ovc.start - Math.floor(ovc.start)) * 30) + 9; i++) await page.keyboard.press('ArrowRight');
+    await page.waitForSelector('[data-testid=transform-overlay]', { timeout: 5000 }).catch(async (e) => {
+      const tl = await page.locator('[data-testid=timeline]').evaluate((el) => +el.dataset.time).catch(() => -1);
+      console.log('   [diag]', JSON.stringify({ ovc: { s: ovc.start, d: ovc.duration, tr: ovc.track, text: !!ovc.text, k: Object.keys(ovc) }, tl, back: await page.locator('[data-testid=tool-back]').isVisible() }));
+      await page.screenshot({ path: out + `${DEVICE}-tf-fail.png` });
+      throw e;
+    });
     const before = JSON.stringify((await saved()).clips.find((c) => c.id === ovId));
     const cur = () => saved().then((d) => d.clips.find((c) => c.id === ovId));
     const dragBy = async (sel, dx, dy) => { const b = await page.locator(sel).boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 }); await page.mouse.move(x + dx, y + dy, { steps: 3 }); await page.mouse.up(); await sleep(200); };
